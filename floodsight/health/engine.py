@@ -57,6 +57,7 @@ from floodsight.config import (
     HEALTH_MIN_INUNDATION_KM2,
     PILOT_LAT,
     PILOT_LON,
+    cell_size_m,
 )
 
 log = logging.getLogger(__name__)
@@ -77,8 +78,10 @@ AEDES_DEV_DEFAULT = 8
 # Duration of the elevated-risk outbreak window after adult mosquito emergence
 OUTBREAK_WINDOW_DAYS = 7
 
-# Grid cell area at 200 m resolution
-CELL_AREA_KM2 = 0.04   # 200 m × 200 m = 40,000 m² = 0.04 km²
+def cell_area_km2(lga: str) -> float:
+    """0.04 km² for a 200 m square, 0.16 km² for the 400 m squares of outer Lagos."""
+    return (cell_size_m(lga) / 1000) ** 2
+
 
 # Risk tier thresholds (risk_score 0–1). "Probability" language is
 # deliberately avoided — this is a relative priority score, not a
@@ -261,7 +264,7 @@ def score_lgas(
 
     results = []
     for lga, stats in lga_stats.items():
-        area_km2 = stats["flooded_cells"] * CELL_AREA_KM2
+        area_km2 = stats["flooded_cells"] * cell_area_km2(lga)
         if area_km2 < HEALTH_MIN_INUNDATION_KM2:
             continue   # insufficient standing water to drive breeding
 

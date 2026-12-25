@@ -1,11 +1,13 @@
 # Map coverage, December 2026
 
-The map now covers 17 of the 20 Lagos LGAs with 36,655 squares (was 10 LGAs, 24,933).
+The map now covers all 20 Lagos LGAs with 50,983 squares (was 10 LGAs, 24,933).
 
 Added: Ajeromi-Ifelodun, Amuwo-Odofin, Apapa, Eti-Osa (Victoria Island, Ikoyi, Lekki,
-Ajah), Ifako-Ijaiye, Oshodi-Isolo and Shomolu.
+Ajah), Ifako-Ijaiye, Oshodi-Isolo and Shomolu with 200 m squares; Badagry, Epe and
+Ibeju-Lekki with 400 m squares, because they are mostly rural and twice the size of the
+rest together.
 
-![Before and after](reports/coverage_17_lgas.png)
+![Before and after](reports/coverage_20_lgas.png)
 
 ## Why five of them were missing
 
@@ -28,19 +30,19 @@ release are wrong and need correcting.**
 Scores are measured against a fixed scale taken from the original ten LGAs
 (`data/processed/score_scale.json`). All 24,933 existing squares keep the same
 identifier, shape, score and class. New areas are held to the same standard, so they are
-not forced into equal quarters: about 62% of squares are now High or Very High.
+not forced into equal quarters: about 59% of squares are now High or Very High.
 
 ## Other faults fixed
 
 - **Streets.** About 50,000 of the 67,668 coloured streets were outside the map, some in
   Ogun State. Each took its class from the nearest square, however distant. The layer now
-  has 31,451 streets, all on the map.
+  has 36,095 streets, all on the map.
 - **Area search.** Choosing Ajeromi-Ifelodun, Ifako-Ijaiye, Lagos Mainland or
   Oshodi-Isolo led to a point in a neighbouring LGA. People who subscribed that way may
   be registered in the wrong place and should be asked to choose again.
 - **LGA labels.** 278 squares on LGA borders carried a neighbour's name.
 
-## How far to trust the new areas
+## How far to trust the city areas
 
 Checked against the July 2021 and July 2024 radar flood maps, as in
 `SUSCEPTIBILITY_CHECK.md`:
@@ -58,13 +60,27 @@ alert at once.
 
 ## Badagry, Epe and Ibeju-Lekki
 
-They run past the elevation tile in use (3 to 4 degrees east). To add them:
+| | Squares | High or Very High | On land only |
+|---|---:|---:|---:|
+| Badagry | 2,916 | 55% | 49% |
+| Epe | 8,582 | 50% | 33% |
+| Ibeju-Lekki | 2,830 | 58% | 52% |
 
-1. Run `scripts/download_outer_lagos.py` (three files, elevation and land cover).
-2. Rebuild the rasters, roads and water over the wider area.
-3. Add them to `AOI_LGAS`, widen `AOI_BBOX`, and add rainfall points: the present nine
-   stop at 3.10 and 3.70 degrees east.
-4. Run the steps at the top of `scripts/02c_extend_grid.py`.
+A quarter of Epe's squares are lagoon, which always scores Very High.
 
-Together they are about 2,170 km2, twice the present map. At 200 m they would add some
-54,000 squares and slow the map on phones, so use larger squares there.
+- **Not checked against any flood.** The radar flood maps stop at 3.67 degrees east and
+  begin at 3.25, so none of these three can be tested yet.
+- **Possibly too low inland.** OpenStreetMap maps few streams there.
+- **400 m squares are coarse.** They show which part of an LGA is at risk, not which street.
+- Five rainfall forecast points were added (Badagry, the Ibeju-Lekki coast, Epe), and the
+  tide rule now includes all three. Tide levels are read at Victoria Island and Badagry
+  only.
+- The health layer allows for the larger squares.
+
+Sources: Copernicus DEM tiles E002 and E004, ESA WorldCover N06E000 (fetched in part by
+`scripts/download_badagry_landcover.py`), and the same OpenStreetMap, WorldPop and
+boundary files as the city. Water flow was worked out with an equivalent D8 routine, not
+`pysheds`, which could not be installed at the time. On the existing map it gives the same
+class for 99.7% of squares.
+
+To add or refine an area, follow the steps at the top of `scripts/02c_extend_grid.py`.

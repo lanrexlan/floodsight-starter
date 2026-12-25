@@ -52,13 +52,12 @@ for _d in (RAW_DIR, PROCESSED_DIR, MODELS_DIR):
 # whose spelling differs ("Eti-Osa" / "Eti Osa") were dropped without a word: the
 # map covered 10 LGAs while the documentation said 15.
 #
-# Badagry, Epe and Ibeju-Lekki reach beyond the elevation tile in use (3 to 4
-# degrees east), so they need more source data first. See COVERAGE.md.
+# All 20 Lagos LGAs. See COVERAGE.md.
 #
 # The bounding box is generous. The grid is clipped to the LGA outlines.
 # ---------------------------------------------------------------------------
 
-AOI_BBOX = (3.00, 6.30, 3.80, 6.80)  # lon_min, lat_min, lon_max, lat_max
+AOI_BBOX = (2.66, 6.30, 4.40, 6.80)  # lon_min, lat_min, lon_max, lat_max
 AOI_NAME = "lagos_city"
 AOI_LGAS: dict[str, str] = {
     "Agege": "Agege",
@@ -66,7 +65,10 @@ AOI_LGAS: dict[str, str] = {
     "Alimosho": "Alimosho",
     "Amuwo-Odofin": "Amuwo Odofin",
     "Apapa": "Apapa",
+    "Badagry": "Badagry",
+    "Epe": "Epe",
     "Eti-Osa": "Eti Osa",
+    "Ibeju-Lekki": "Ibeju Lekki",
     "Ifako-Ijaiye": "Ifako/Ijaye",
     "Ikeja": "Ikeja",
     "Ikorodu": "Ikorodu",
@@ -91,9 +93,17 @@ WGS84 = "EPSG:4326"
 # Grid
 # ---------------------------------------------------------------------------
 
-GRID_RESOLUTION_M = 200  # Phase 13: 200 m city-wide grid (was 30 m for pilot)
-                          # 200 m keeps total cell count ≈ 56 k across 15 LGAs,
-                          # matching the old 54 k at 30 m over 3 LGAs.
+GRID_RESOLUTION_M = 200
+
+# Badagry, Epe and Ibeju-Lekki are mostly rural and together twice the size of
+# the other seventeen LGAs. Squares of 200 m there would more than double the map
+# download on every phone.
+OUTER_RESOLUTION_M = 400
+OUTER_LGAS: frozenset[str] = frozenset({"Badagry", "Epe", "Ibeju-Lekki"})
+
+
+def cell_size_m(lga_name: str) -> int:
+    return OUTER_RESOLUTION_M if lga_name in OUTER_LGAS else GRID_RESOLUTION_M
 
 # ---------------------------------------------------------------------------
 # Susceptibility model (v0 — ported from the existing README formula)
@@ -214,8 +224,7 @@ RAIN_SAT_WATCH_MULTIPLIER  =  0.60 # lower Watch thresholds 40 % when saturated 
 # COASTAL_UPGRADE_LGAS: LGAs that flood when sea level is anomalously high
 #   (tidal surge, storm surge, Niger/Benue coastal backwater).
 #   Covers the VI / Lagos Island shoreline and the Lagos Mainland / Apapa
-#   creek system.  Badagry, Epe, and Ibeju-Lekki are not in the grid yet, so
-#   add them here when they are (COVERAGE.md).
+#   creek system, and the outer coast: Badagry, Epe and Ibeju-Lekki.
 #
 # OGUN_UPGRADE_LGAS: LGAs on the Ogun river floodplain that flood when
 #   Oyan Dam releases.  The Ogun lower reach crosses Agege/Ifako-Ijaiye
@@ -230,6 +239,9 @@ COASTAL_UPGRADE_LGAS: frozenset[str] = frozenset({
     "Apapa",
     "Amuwo-Odofin",
     "Lagos Mainland",
+    "Badagry",
+    "Epe",
+    "Ibeju-Lekki",
 })
 
 OGUN_UPGRADE_LGAS: frozenset[str] = frozenset({

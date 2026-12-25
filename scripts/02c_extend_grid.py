@@ -1,14 +1,16 @@
 """
 Add LGAs to the existing grid without changing the squares already there.
 
-    python scripts/02c_extend_grid.py
+    python scripts/02c_extend_grid.py [--rasters FOLDER] [--lga NAME ...]
     python scripts/03_compute_susceptibility.py      (never --quantile here)
     python scripts/05_tag_street_risk.py
     python scripts/prepare_release_assets.py
 
-Adds every LGA in AOI_LGAS that scored_grid.gpkg does not have yet, on the same
-200 m lattice and from the same source rasters. Existing rows keep their order,
-identifiers and values. Stops if a source raster does not cover a new square.
+Adds the LGAs in AOI_LGAS that scored_grid.gpkg does not have yet, on the same
+lattice (400 m squares in outer Lagos, 200 m elsewhere). Existing rows keep their
+order, identifiers and values. Stops if a source raster does not cover a new
+square. --rasters names a folder with its own dem_mosaic, landcover_mosaic,
+slope_deg, flow_accum and hand_m, for areas outside the main tiles.
 """
 
 from __future__ import annotations
@@ -36,7 +38,7 @@ def new_cells(outline, lga: str, origin: tuple[float, float], size: int) -> gpd.
     minx, miny, maxx, maxy = outline.bounds
     first_col, last_col = (int(np.floor((x - origin[0]) / size)) for x in (minx, maxx))
     first_row, last_row = (int(np.floor((y - origin[1]) / size)) for y in (miny, maxy))
-    slug = re.sub(r"[^a-z]+", "-", lga.lower())
+    slug = re.sub(r"[^a-z]+", "-", lga.lower()) + ("" if size == 200 else f"-{size}m")
     places = [(col, row) for col in range(first_col, last_col + 1) for row in range(first_row, last_row + 1)]
     squares = gpd.GeoSeries([box(origin[0] + c * size, origin[1] + r * size,
                                  origin[0] + (c + 1) * size, origin[1] + (r + 1) * size) for c, r in places])
@@ -49,10 +51,10 @@ def new_cells(outline, lga: str, origin: tuple[float, float], size: int) -> gpd.
         "lga_name": lga}, geometry=pieces[keep].to_numpy())
 
 
-def main() -> None:
+def main(rasters: Path | None = None, only: list[str] | None = None) -> None:
     import json
 
-    from floodsight.config import AOI_LGAS, GRID_RESOLUTION_M, PROCESSED_DIR, RAW_DIR, WORKING_CRS
+    from floodsight.config import AOI_LGAS, GRID_RESOLUTION_M, PROCESSED_DIR, RAW_DIR, WORKING_CRS, cell_size_m
     from floodsight.download.boundaries import filter_pilot_lgas
     from floodsight.processing.features import build_feature_table
 
@@ -66,19 +68,20 @@ def main() -> None:
         if grid["lga_name"].isna().any():
             raise SystemExit("Some existing squares lie outside every LGA outline.")
 
-    wanted = [name for name in AOI_LGAS if name not in set(grid["lga_name"])]
+    wanted = [name for name in only or AOI_LGAS if name not in set(grid["lga_name"])]
     if not wanted:
         raise SystemExit("Every LGA in AOI_LGAS is already in the grid.")
     full = grid[grid.area > GRID_RESOLUTION_M**2 - 1].bounds.iloc[0]
     origin = (full.minx % GRID_RESOLUTION_M, full.miny % GRID_RESOLUTION_M)
     outlines = lgas.set_index("lga_name").geometry
-    pieces = pd.concat([new_cells(outlines[name], name, origin, GRID_RESOLUTION_M) for name in wanted], ignore_index=True)
+    pieces = pd.concat([new_cells(outlines[name], name, origin, cell_size_m(name)) for name in wanted], ignore_index=True)
     pieces = gpd.GeoDataFrame(pieces, geometry="geometry", crs=WORKING_CRS)
 
-    terrain = PROCESSED_DIR / "terrain"
+    base = rasters or PROCESSED_DIR
+    terrain = rasters or PROCESSED_DIR / "terrain"
     added = build_feature_table(
-        pieces, PROCESSED_DIR / "dem_mosaic.tif", terrain / "slope_deg.tif", terrain / "flow_accum.tif",
-        terrain / "hand_m.tif", PROCESSED_DIR / "landcover_mosaic.tif", PROCESSED_DIR / "population_mosaic.tif",
+        pieces, base / "dem_mosaic.tif", terrain / "slope_deg.tif", terrain / "flow_accum.tif",
+        terrain / "hand_m.tif", base / "landcover_mosaic.tif", PROCESSED_DIR / "population_mosaic.tif",
         gpd.read_file(RAW_DIR / "osm" / "clipped" / "water.gpkg"))
     uncovered = added[["elevation_m", "slope_deg", "flow_accum", "landcover_class"]].isna().any(axis=1)
     if uncovered.any():
@@ -93,4 +96,10 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--rasters", type=Path)
+    parser.add_argument("--lga", action="append")
+    args = parser.parse_args()
+    main(args.rasters, args.lga)

@@ -1,14 +1,15 @@
 """
 Phase 15: Tag OSM road segments with flood risk class.
 
-Spatial-joins the OSM road network to the scored risk grid so each road
+Joins the OSM road network to the scored risk grid so each road
 segment inherits the risk_class (and flood_score) of the grid cell it falls
 in.  The output is served by the API at /risk/streets and rendered as a
 colour-coded street layer in the dashboard at zoom ≥ 13.
 
 Inputs
 ------
-  data/raw/osm/clipped/roads.gpkg        60 MB — full driving network for AOI
+  data/raw/osm/clipped/roads.gpkg        60 MB — driving network, city
+  data/raw/osm/clipped/roads_outer.gpkg  driving network, Badagry, Epe, Ibeju-Lekki
   data/processed/scored_grid.gpkg        ~6 MB — 24 933 cells with risk_class
 
 Output
@@ -56,17 +57,12 @@ ARTERIAL_TYPES = {
 # Road types kept only when risk is High or Very High
 RESIDENTIAL_TYPES = {"residential", "unclassified", "road", "living_street"}
 
-# Half the diagonal of a 200 m square: further than this, the road is off the grid.
-MAX_DISTANCE_M = 142
-
 # Columns to keep in the output (everything else is dropped)
 KEEP_COLS = {"name", "highway", "risk_class", "flood_score", "geometry"}
 
 
 def main() -> None:
     import geopandas as gpd
-    import numpy as np
-    from scipy.spatial import cKDTree
 
     from floodsight.config import PROCESSED_DIR, RAW_DIR, WORKING_CRS, WGS84
 
@@ -87,7 +83,11 @@ def main() -> None:
     # 1. Load inputs
     # ------------------------------------------------------------------
     log.info("Loading roads from %s …", roads_path)
-    roads = gpd.read_file(roads_path)
+    roads = gpd.read_file(roads_path, columns=["name", "highway"])
+    outer_path = roads_path.with_name("roads_outer.gpkg")
+    if outer_path.exists():  # outer Lagos, beyond the first road extract
+        import pandas as pd
+        roads = pd.concat([roads, gpd.read_file(outer_path, columns=["name", "highway"])], ignore_index=True)
     log.info("  %d raw road segments", len(roads))
 
     log.info("Loading scored grid from %s …", grid_path)
@@ -119,33 +119,19 @@ def main() -> None:
     grid  = grid.to_crs(WORKING_CRS)
 
     # ------------------------------------------------------------------
-    # 4. Spatial join: each road segment → nearest grid cell
-    #    Use representative_point() (guaranteed inside geometry) rather
-    #    than centroid (can fall outside for curved roads).
+    # 4. Give each road the class of the square its midpoint lies in. Roads
+    #    outside every square are dropped: until December 2026 they took the
+    #    class of the nearest square however far away, so three in four streets
+    #    on the map lay outside it, some in Ogun State.
     # ------------------------------------------------------------------
-    log.info("Computing road representative points …")
-    road_pts = roads.geometry.representative_point()
-    road_xy  = np.column_stack([road_pts.x, road_pts.y])
-
-    log.info("Building KD-tree from %d grid centroids …", len(grid))
-    grid_xy = np.column_stack([
-        grid.geometry.centroid.x,
-        grid.geometry.centroid.y,
-    ])
-    tree = cKDTree(grid_xy)
-
-    log.info("Querying nearest grid cell for each road segment …")
-    distance, nearest_idx = tree.query(road_xy, k=1)
-
-    # The road file is wider than the grid. Without this limit a road takes the
-    # class of the nearest square however far away: until December 2026 three in
-    # four streets on the map lay outside it, some in Ogun State.
-    inside = distance <= MAX_DISTANCE_M
-    log.info("  %d of %d segments lie on the grid", inside.sum(), len(roads))
-    roads = roads[inside].copy()
-    nearest_idx = nearest_idx[inside]
-    roads["risk_class"]  = grid["risk_class"].iloc[nearest_idx].values
-    roads["flood_score"] = grid["flood_score"].iloc[nearest_idx].values
+    points = gpd.GeoDataFrame(geometry=roads.geometry.representative_point(), crs=roads.crs)
+    squares = grid[["risk_class", "flood_score", "lga_name", "geometry"]]
+    joined = points.sjoin(squares, how="inner", predicate="intersects")
+    joined = joined[~joined.index.duplicated()]
+    log.info("  %d of %d segments lie on the grid", len(joined), len(roads))
+    roads = roads.loc[joined.index].copy()
+    for column in ("risk_class", "flood_score"):
+        roads[column] = joined[column]
 
     # ------------------------------------------------------------------
     # 5. Apply residential risk filter
