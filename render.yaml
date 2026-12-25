@@ -34,6 +34,8 @@ services:
         generateValue: true
       - key: DISPATCH_SECRET
         generateValue: true
+      - key: OPERATOR_SECRET
+        generateValue: true
       - key: DATA_PROVIDER_LICENSES_CONFIRMED
         sync: false
       - key: OPENMETEO_API_KEY
