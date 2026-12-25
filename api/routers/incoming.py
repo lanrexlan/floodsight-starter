@@ -12,14 +12,19 @@ Supported keywords (case-insensitive, leading/trailing noise tolerated):
 
     STOP | END | QUIT | UNSUBSCRIBE   -> deactivate subscriber
     START | RESUME | SUBSCRIBE        -> reactivate subscriber
-    FLOOD [depth]                     -> verification: flooded at their
-                                         registered location. Depth optional:
-                                         "FLOOD 0.5" (metres) or "FLOOD 50CM".
-    NOFLOOD | NO FLOOD | DRY          -> verification: not flooded.
+    FLOOD [depth]                     -> flooded where they registered. Depth
+                                         optional: "FLOOD 0.5", "FLOOD 50CM",
+                                         "FLOOD KNEE". Pidgin and Yoruba too:
+                                         "WATER DEY", "IKUN OMI".
+    DRY | NO FLOOD | FLOOD NO DEY     -> not flooded. Also "KO SI IKUN OMI".
 
-Verification reports are keyed to the sender's registered subscriber
-location (lat/lon) with event_date = today (Lagos). Unknown senders can
-still STOP (no-op) but cannot file verifications — location unknown.
+Wording and limits: floodsight/reports.py. With FLOOD_REPORTS_ENABLED=true the
+report goes to flood_reports without the phone number; otherwise it is filed as
+a verification, as before. Unknown senders can still STOP (no-op) but cannot
+report, because we do not know where they are.
+
+Replies only arrive on a number that can receive SMS. A name such as
+"FloodSight" as sender ID cannot be replied to, so STOP would not work either.
 
 Setup
 -----
@@ -47,7 +52,6 @@ router = APIRouter(tags=["inbound"])
 
 _STOP_WORDS  = {"STOP", "END", "QUIT", "UNSUBSCRIBE", "CANCEL", "OPTOUT", "OPT-OUT"}
 _START_WORDS = {"START", "RESUME", "SUBSCRIBE", "UNSTOP"}
-_DRY_WORDS   = {"NOFLOOD", "NO FLOOD", "DRY", "NOT FLOODED", "NO"}
 
 
 def parse_inbound(text: str) -> tuple[str, float | None]:
@@ -58,33 +62,37 @@ def parse_inbound(text: str) -> tuple[str, float | None]:
     'stop', 'start', 'flood', 'dry', 'unknown'.
     depth_m is only non-None for 'flood' with a parseable depth.
     """
-    t = (text or "").strip().upper()
-    t = re.sub(r"[.!,;:]+$", "", t).strip()
-
-    if t in _STOP_WORDS:
+    word = re.sub(r"[.!,;:]+$", "", (text or "").strip().upper()).strip()
+    if word in _STOP_WORDS:
         return "stop", None
-    if t in _START_WORDS:
+    if word in _START_WORDS:
         return "start", None
-    if t in _DRY_WORDS:
-        return "dry", None
 
-    m = re.match(r"^FLOOD(?:ED)?\b\s*(.*)$", t)
-    if m:
-        rest = m.group(1).strip()
-        if not rest:
-            return "flood", None
-        # "0.5", "0.5M", "50CM"
-        dm = re.match(r"^(\d+(?:\.\d+)?)\s*(M|CM)?$", rest)
-        if dm:
-            val = float(dm.group(1))
-            unit = dm.group(2) or "M"
-            depth = val / 100.0 if unit == "CM" else val
-            # sanity clamp: people don't stand in 10m of water to text
-            if 0 <= depth <= 5.0:
-                return "flood", round(depth, 3)
-        return "flood", None
+    from floodsight.reports import parse_report
+    report = parse_report(text)
+    if report is None:
+        return "unknown", None
+    flooded, depth_m = report
+    return ("flood" if flooded else "dry"), depth_m
 
-    return "unknown", None
+
+def _report_date(subscriber_id: str) -> str:
+    """The day an SMS reply is about: today, unless we sent the all-clear today
+    for an alert that was yesterday's."""
+    from datetime import datetime, timedelta
+
+    from floodsight.db.supabase_client import LAGOS_TZ, get_recent_alert_levels, today_lagos
+
+    today = today_lagos()
+    yesterday = (datetime.now(LAGOS_TZ) - timedelta(days=1)).strftime("%Y-%m-%d")
+    try:
+        sent = {(str(r["event_date"]), r["alert_level"]) for r in get_recent_alert_levels([today, yesterday])
+                if str(r["subscriber_id"]) == subscriber_id}
+    except Exception as exc:
+        log.warning("Alert history unavailable for a report date (%s)", type(exc).__name__)
+        return today
+    alerted = {day for day, level in sent if level in ("Watch", "Warning")}
+    return yesterday if (today, "All Clear") in sent and today not in alerted and yesterday in alerted else today
 
 
 def _check_token(token: str) -> None:
@@ -121,7 +129,7 @@ def at_incoming(
         return {"status": "ignored", "reason": "bad_number"}
 
     kind, depth_m = parse_inbound(text)
-    log.info("Inbound SMS %s from %s -> %s (depth=%s)", id, phone, kind, depth_m)
+    log.info("Inbound SMS %s -> %s (depth=%s)", id, kind, depth_m)
 
     try:
         if kind == "stop":
@@ -136,6 +144,16 @@ def at_incoming(
             sub = get_subscriber_by_phone(phone)
             if not sub:
                 return {"status": "ignored", "reason": "unknown_sender"}
+
+            from floodsight import reports
+            if reports.enabled():
+                from api.routers.reports import store_report
+
+                outcome = store_report(sub["lat"], sub["lon"], kind == "flood", depth_m, "sms", phone,
+                                       event_date=_report_date(str(sub["id"])), message_id=id)
+                return {"status": "report_" + outcome, "observed_flooded": kind == "flood"}
+
+            # Reports not switched on yet: keep the earlier behaviour.
             from api.routers.verify import store_verification
 
             entry = store_verification(
