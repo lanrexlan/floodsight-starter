@@ -165,45 +165,29 @@ RISK_CLASS_BREAKS = {
 }
 
 # ---------------------------------------------------------------------------
-# Rainfall alert thresholds (mm) — Lagos-calibrated (Phase 10 validation)
+# Rainfall alert thresholds (mm)
 #
-# Original values (from generic README thresholds):
-#   Warning 24h=100, 72h=150 | Watch (High) 24h=50, 72h=100
+# Reset December 2026 after running the rule on every day from 2011 to 2025, not
+# only on flood days (ALERT_THRESHOLDS.md, scripts/measure_alert_rate.py).
 #
-# Revised after back-testing against 8 documented Lagos flood events using
-# Open-Meteo ERA5 archive data (see scripts/validate_historical.py).
+# One rule everywhere: the live map, SMS, health layer and past-flood test all go
+# through floodsight/alerts/engine.py. The previous rule lowered the Watch level
+# on wet ground, but only the past-flood test ever passed the rainfall needed for
+# it, so the test scored a more sensitive rule than people received.
 #
-# Lagos-specific context:
-#   - Extreme flat topography and overwhelmed drainage mean significant
-#     flooding begins at much lower rainfall totals than generic thresholds.
-#   - ERA5 reanalysis underestimates localised convective storms by ~30–60%;
-#     thresholds are set conservatively until Phase 11 provides real-time
-#     GPM satellite rainfall (higher spatial resolution).
-#   - With these thresholds, back-test accuracy improves from 25% → 62.5%.
-#   - Remaining misses are ERA5 data artefacts (3 events) and dam-release
-#     floods (2 events) which are structurally undetectable by rainfall alone.
-# ---------------------------------------------------------------------------
+# The rainy season (April to November) stands in for wet ground. Over 2011 to 2025
+# it gave the same answer as measuring the previous 30 days of rain on 99.4% of
+# days, with nothing extra to look up during a storm.
+RAINY_SEASON_MONTHS = range(4, 12)        # April to November
 
-# Thresholds calibrated against 18 documented Lagos flood events (July 2026).
-# Warning 24h raised 70→80mm: July 2021 Flash Floods (78.5 mm) was rated Watch
-# by LASEMA, not Warning — the old 70mm trigger overcalled it.
-# Watch 72h lowered 40→30mm: June 2023 (37mm 72h) was No Alert under old threshold.
-# Watch 24h lowered 25→20mm: marginal sensitivity improvement, no false positives
-# in back-test.
-RAIN_WARNING_24H_MM        =  80   # was 70 → raised; July 2021 Flash 78.5mm → Watch (correct)
-RAIN_WARNING_72H_MM        = 100   # unchanged
-RAIN_WATCH_HIGH_24H_MM     =  20   # was 25 → lowered for sensitivity
-RAIN_WATCH_HIGH_72H_MM     =  30   # was 40 → catches June 2023 (37mm 3-day)
+RAIN_WARNING_24H_MM        =  50   # was 80
+RAIN_WARNING_72H_MM        =  75   # was 100
+RAIN_WATCH_RAINY_24H_MM    =  18   # April to November; was 20 all year
+RAIN_WATCH_RAINY_72H_MM    =  36   # April to November; was 30 all year
+RAIN_WATCH_DRY_24H_MM      =  30   # December to March; was 20
+RAIN_WATCH_DRY_72H_MM      =  60   # December to March; was 30
 RAIN_WATCH_MODERATE_24H_MM =  70   # unchanged
 RAIN_WATCH_MODERATE_72H_MM = 100   # unchanged
-
-# Antecedent soil-saturation signal.
-# Lagos wet-season average monthly rainfall ≈180 mm.  When 30-day accumulated
-# rainfall exceeds SAT_30D_MM the soil is near field-capacity and smaller
-# storms drive disproportionate runoff.  The Watch thresholds are multiplied
-# by SAT_WATCH_MULTIPLIER (i.e. lowered) under saturated conditions.
-RAIN_ANTECEDENT_SAT_30D_MM = 100   # ≥100 mm/30d → saturated (Lagos Aug interlude ≈106mm, July antecedent >250mm)
-RAIN_SAT_WATCH_MULTIPLIER  =  0.60 # lower Watch thresholds 40 % when saturated (20*0.6=12mm, 30*0.6=18mm)
 
 # ---------------------------------------------------------------------------
 # Non-rainfall alert upgrade sets

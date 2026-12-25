@@ -39,8 +39,8 @@ def test_track_record_needs_no_network(client, monkeypatch):
     monkeypatch.setattr(validate, "_fetch_inputs", forbidden)
     body = client.get("/validate/events").json()
     assert {e["id"] for e in body["events"]} == {e["id"] for e in validate.FLOOD_EVENTS}
-    # Matches the live service on 25 December 2026.
-    assert (body["summary"]["total_events"], body["summary"]["correct"], body["summary"]["detected"]) == (18, 3, 14)
+    # 11, not the earlier 14: the test now replays the rule people receive (ALERT_THRESHOLDS.md).
+    assert (body["summary"]["total_events"], body["summary"]["correct"], body["summary"]["detected"]) == (18, 4, 11)
 
 
 @pytest.mark.parametrize("path", ["/subscribers/stats", "/alerts/history"])

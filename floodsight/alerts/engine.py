@@ -1,28 +1,40 @@
 """
-Rainfall-triggered alert logic — a direct port of the existing repo's
-README rule, extended with:
-  - optional depth-based override (HAND/ML depth layer)
-  - antecedent soil-saturation modifier: when 30-day accumulated rainfall
-    exceeds RAIN_ANTECEDENT_SAT_30D_MM the soil is near field-capacity and
-    Watch thresholds are multiplied by RAIN_SAT_WATCH_MULTIPLIER (~0.7×).
-    This captures events where modest storm rainfall on saturated soil
-    causes flooding that the raw threshold would miss.
+Rainfall alert rule, used by the live map, SMS, the health layer and the
+past-flood test. Thresholds and the evidence for them: floodsight/config.py and
+ALERT_THRESHOLDS.md.
 """
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
+
 from floodsight.config import (
     RAIN_WARNING_24H_MM,
     RAIN_WARNING_72H_MM,
-    RAIN_WATCH_HIGH_24H_MM,
-    RAIN_WATCH_HIGH_72H_MM,
+    RAIN_WATCH_DRY_24H_MM,
+    RAIN_WATCH_DRY_72H_MM,
     RAIN_WATCH_MODERATE_24H_MM,
     RAIN_WATCH_MODERATE_72H_MM,
-    RAIN_ANTECEDENT_SAT_30D_MM,
-    RAIN_SAT_WATCH_MULTIPLIER,
+    RAIN_WATCH_RAINY_24H_MM,
+    RAIN_WATCH_RAINY_72H_MM,
+    RAINY_SEASON_MONTHS,
 )
 
 HIGH_RISK_CLASSES = {"High", "Very High"}
+_LAGOS = timezone(timedelta(hours=1))  # UTC+1 all year
+
+
+def watch_thresholds(month: int | None = None) -> tuple[int, int]:
+    """(24 h, 72 h) rainfall in mm that puts a High-risk cell on Watch.
+
+    month defaults to the current month in Lagos, so a live caller cannot forget
+    it and end up on a different rule from everyone else.
+    """
+    if month is None:
+        month = datetime.now(_LAGOS).month
+    if month in RAINY_SEASON_MONTHS:
+        return RAIN_WATCH_RAINY_24H_MM, RAIN_WATCH_RAINY_72H_MM
+    return RAIN_WATCH_DRY_24H_MM, RAIN_WATCH_DRY_72H_MM
 
 
 def compute_alert_level(
@@ -30,61 +42,27 @@ def compute_alert_level(
     rain_24h_mm: float,
     rain_72h_mm: float,
     predicted_depth_m: float | None = None,
-    antecedent_30d_mm: float | None = None,
+    month: int | None = None,
 ) -> str:
     """
-    Compute the alert level for a single grid cell.
+    Alert level for one grid cell: "Warning", "Watch" or "No Alert".
 
-    Rules (after July 2026 calibration against 18 documented Lagos events):
-      Warning: High/Very High risk AND (rain_24h>=80 OR rain_72h>=100)
-      Watch:   High/Very High risk AND (rain_24h>=20 OR rain_72h>=30)
-                                   [thresholds reduced 30% when soil saturated]
-      Watch:   Moderate risk      AND (rain_24h>=70 OR rain_72h>=100)
-      Otherwise: No Alert
+    High/Very High cells: Warning, then Watch, on either the 24 h or 72 h total.
+    Moderate cells: Watch only, on much heavier rain. Low cells: never on rain.
 
-    Parameters
-    ----------
-    risk_class :
-        Cell susceptibility class ("Very High", "High", "Moderate", "Low").
-    rain_24h_mm :
-        Observed or forecast precipitation in the past / next 24 hours.
-    rain_72h_mm :
-        Rolling 72-hour precipitation (observed + forecast).
-    predicted_depth_m :
-        Optional HAND/ML flood depth prediction (metres).  If >=0.5m the
-        alert is raised to Warning; if >=0.3m it is raised to at least Watch.
-        These are starting-point thresholds — replace with NiHSA/SEMA
-        operational guidance once validated against evacuation outcomes.
-    antecedent_30d_mm :
-        Optional 30-day accumulated rainfall preceding the event (mm).
-        When >= RAIN_ANTECEDENT_SAT_30D_MM the soil is assumed near
-        field-capacity and Watch thresholds are multiplied by
-        RAIN_SAT_WATCH_MULTIPLIER (lowered ~30%) to capture flooding from
-        smaller storms on saturated ground.
-        Pass None (default) to skip the saturation modifier — the engine
-        then behaves identically to the previous version.
+    predicted_depth_m : optional modelled depth. At 0.5 m or more the alert becomes
+        Warning; at 0.3 m or more, at least Watch. Starting points, not validated.
+    month : 1 to 12. Pass the event's month when replaying the past; leave out for
+        live use (see watch_thresholds).
     """
-    # -- Saturation modifier -------------------------------------------------
-    saturated = (
-        antecedent_30d_mm is not None
-        and antecedent_30d_mm >= RAIN_ANTECEDENT_SAT_30D_MM
-    )
-    if saturated:
-        watch_24h = RAIN_WATCH_HIGH_24H_MM * RAIN_SAT_WATCH_MULTIPLIER   # 20*0.7 = 14 mm
-        watch_72h = RAIN_WATCH_HIGH_72H_MM * RAIN_SAT_WATCH_MULTIPLIER   # 30*0.7 = 21 mm
-    else:
-        watch_24h = float(RAIN_WATCH_HIGH_24H_MM)
-        watch_72h = float(RAIN_WATCH_HIGH_72H_MM)
-
-    # -- Core rules ----------------------------------------------------------
-    if risk_class in HIGH_RISK_CLASSES and (
-        rain_24h_mm >= RAIN_WARNING_24H_MM or rain_72h_mm >= RAIN_WARNING_72H_MM
-    ):
-        level = "Warning"
-    elif risk_class in HIGH_RISK_CLASSES and (
-        rain_24h_mm >= watch_24h or rain_72h_mm >= watch_72h
-    ):
-        level = "Watch"
+    if risk_class in HIGH_RISK_CLASSES:
+        watch_24h, watch_72h = watch_thresholds(month)
+        if rain_24h_mm >= RAIN_WARNING_24H_MM or rain_72h_mm >= RAIN_WARNING_72H_MM:
+            level = "Warning"
+        elif rain_24h_mm >= watch_24h or rain_72h_mm >= watch_72h:
+            level = "Watch"
+        else:
+            level = "No Alert"
     elif risk_class == "Moderate" and (
         rain_24h_mm >= RAIN_WATCH_MODERATE_24H_MM or rain_72h_mm >= RAIN_WATCH_MODERATE_72H_MM
     ):

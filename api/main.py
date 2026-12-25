@@ -126,6 +126,8 @@ def product_status():
     from floodsight.config import AOI_BBOX, GRID_RESOLUTION_M, RISK_CLASS_BREAKS
     from floodsight import config
     from api.runtime import experimental_depth_enabled
+    from floodsight.alerts.engine import watch_thresholds
+    watch_24h, watch_72h = watch_thresholds()  # for the current season
     return {"stage": "controlled_pilot", "coverage_bbox": AOI_BBOX,
             "grid_resolution_m": GRID_RESOLUTION_M, "risk_breaks": RISK_CLASS_BREAKS,
             "depth_model": "experimental", "official_emergency_service": False,
@@ -133,8 +135,8 @@ def product_status():
             "flood_reports_enabled": flood_reports.enabled(),
             "alert_thresholds": {"WARNING_24H": config.RAIN_WARNING_24H_MM,
                 "WARNING_72H": config.RAIN_WARNING_72H_MM,
-                "WATCH_HIGH_24H": config.RAIN_WATCH_HIGH_24H_MM,
-                "WATCH_HIGH_72H": config.RAIN_WATCH_HIGH_72H_MM,
+                "WATCH_HIGH_24H": watch_24h,
+                "WATCH_HIGH_72H": watch_72h,
                 "WATCH_MOD_24H": config.RAIN_WATCH_MODERATE_24H_MM,
                 "WATCH_MOD_72H": config.RAIN_WATCH_MODERATE_72H_MM},
             "advisory": "No Alert means no threshold exceeded, not a guarantee that flooding will not occur."}

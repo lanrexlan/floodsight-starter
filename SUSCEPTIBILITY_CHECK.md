@@ -58,8 +58,6 @@ radar cannot see water. Residents or a site visit would settle it.
   full map, so the other factors or their weights are adding noise. Review them next,
   with more flood maps, so the weights are not fitted to these two.
 
-## Alert frequency: waiting for rainfall
+## Alert frequency
 
-`scripts/measure_alert_rate.py` runs the live alert rule on every day from 2011 to 2025
-and compares other thresholds. It needs `data/validation/daily_rainfall.csv` from
-`scripts/download_daily_rainfall.py`. No alert threshold has been changed.
+Measured, and the thresholds were changed: see `ALERT_THRESHOLDS.md`.

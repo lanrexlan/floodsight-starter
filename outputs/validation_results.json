@@ -89,15 +89,15 @@
       "rain_24h_label": "Light shower",
       "rain_72h_label": "Very heavy rain",
       "alert_counts": {
-        "Warning": 0,
-        "Watch": 12466,
+        "Warning": 12466,
+        "Watch": 0,
         "No Alert": 12467
       },
-      "predicted_alert": "Watch",
-      "correct": false,
+      "predicted_alert": "Warning",
+      "correct": true,
       "detected": true,
-      "warning_pct": 0.0,
-      "watch_pct": 50.0
+      "warning_pct": 50.0,
+      "watch_pct": 0.0
     },
     {
       "id": "2019_07",
@@ -155,15 +155,15 @@
       "rain_24h_label": "Heavy downpour",
       "rain_72h_label": "Very heavy rain",
       "alert_counts": {
-        "Warning": 0,
-        "Watch": 12466,
+        "Warning": 12466,
+        "Watch": 0,
         "No Alert": 12467
       },
-      "predicted_alert": "Watch",
-      "correct": false,
+      "predicted_alert": "Warning",
+      "correct": true,
       "detected": true,
-      "warning_pct": 0.0,
-      "watch_pct": 50.0
+      "warning_pct": 50.0,
+      "watch_pct": 0.0
     },
     {
       "id": "2022_07",
@@ -189,14 +189,14 @@
       "rain_72h_label": "Steady rain",
       "alert_counts": {
         "Warning": 0,
-        "Watch": 12466,
-        "No Alert": 12467
+        "Watch": 0,
+        "No Alert": 24933
       },
-      "predicted_alert": "Watch",
+      "predicted_alert": "No Alert",
       "correct": false,
-      "detected": true,
+      "detected": false,
       "warning_pct": 0.0,
-      "watch_pct": 50.0
+      "watch_pct": 0.0
     },
     {
       "id": "2022_10",
@@ -288,14 +288,14 @@
       "rain_72h_label": "Steady rain",
       "alert_counts": {
         "Warning": 0,
-        "Watch": 12466,
-        "No Alert": 12467
+        "Watch": 0,
+        "No Alert": 24933
       },
-      "predicted_alert": "Watch",
+      "predicted_alert": "No Alert",
       "correct": false,
-      "detected": true,
+      "detected": false,
       "warning_pct": 0.0,
-      "watch_pct": 50.0
+      "watch_pct": 0.0
     },
     {
       "id": "2016_07",
@@ -485,15 +485,15 @@
       "rain_24h_label": "Light shower",
       "rain_72h_label": "Very heavy rain",
       "alert_counts": {
-        "Warning": 0,
-        "Watch": 12466,
+        "Warning": 12466,
+        "Watch": 0,
         "No Alert": 12467
       },
-      "predicted_alert": "Watch",
-      "correct": true,
+      "predicted_alert": "Warning",
+      "correct": false,
       "detected": true,
-      "warning_pct": 0.0,
-      "watch_pct": 50.0
+      "warning_pct": 50.0,
+      "watch_pct": 0.0
     },
     {
       "id": "2023_09",
@@ -519,14 +519,14 @@
       "rain_72h_label": "Steady rain",
       "alert_counts": {
         "Warning": 0,
-        "Watch": 12466,
-        "No Alert": 12467
+        "Watch": 0,
+        "No Alert": 24933
       },
-      "predicted_alert": "Watch",
-      "correct": true,
-      "detected": true,
+      "predicted_alert": "No Alert",
+      "correct": false,
+      "detected": false,
       "warning_pct": 0.0,
-      "watch_pct": 50.0
+      "watch_pct": 0.0
     },
     {
       "id": "2024_06",
@@ -584,20 +584,20 @@
       "rain_24h_label": "Steady rain",
       "rain_72h_label": "Very heavy rain",
       "alert_counts": {
-        "Warning": 0,
-        "Watch": 12466,
+        "Warning": 12466,
+        "Watch": 0,
         "No Alert": 12467
       },
-      "predicted_alert": "Watch",
-      "correct": false,
+      "predicted_alert": "Warning",
+      "correct": true,
       "detected": true,
-      "warning_pct": 0.0,
-      "watch_pct": 50.0
+      "warning_pct": 50.0,
+      "watch_pct": 0.0
     }
   ],
   "summary": {
     "total_events": 18,
-    "correct": 3,
-    "accuracy_pct": 17
+    "correct": 4,
+    "accuracy_pct": 22
   }
 }

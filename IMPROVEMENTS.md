@@ -208,6 +208,9 @@ honest post-fix metrics and this document as the work queue.
     last saved results without re-fetching (network-safe). Re-run without
     `--cached` on a stable connection to refresh.
 
+    **Corrected December 2026:** the 14/18 below came from a rule the live service
+    never used; the live figure was 11/18. See `ALERT_THRESHOLDS.md`.
+
     **Historical tuned-event coverage (July 2026):** 78% (14/18 events), not
     independent validation accuracy or a measured false-alarm rate,
     with the following 4 structural failures that require institutional data:

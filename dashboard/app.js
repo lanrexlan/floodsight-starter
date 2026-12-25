@@ -25,11 +25,13 @@ const RISK_COLORS = {
 // Used to re-color the map in real time when the user drags the sliders
 // without a round-trip to the server.
 // ---------------------------------------------------------------------------
+// Starting values are the rainy-season ones; /product-status replaces them with
+// the values for the current season.
 const ALERT_THRESHOLDS = {
-  WARNING_24H:   80,   // RAIN_WARNING_24H_MM
-  WARNING_72H:  100,   // RAIN_WARNING_72H_MM
-  WATCH_HIGH_24H: 20,  // RAIN_WATCH_HIGH_24H_MM
-  WATCH_HIGH_72H: 30,  // RAIN_WATCH_HIGH_72H_MM
+  WARNING_24H:   50,   // RAIN_WARNING_24H_MM
+  WARNING_72H:   75,   // RAIN_WARNING_72H_MM
+  WATCH_HIGH_24H: 18,  // RAIN_WATCH_RAINY_24H_MM
+  WATCH_HIGH_72H: 36,  // RAIN_WATCH_RAINY_72H_MM
   WATCH_MOD_24H:  70,  // RAIN_WATCH_MODERATE_24H_MM
   WATCH_MOD_72H: 100,  // RAIN_WATCH_MODERATE_72H_MM
 };

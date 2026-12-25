@@ -42,7 +42,14 @@ def test_alert_engine_thresholds():
     from floodsight.alerts.engine import compute_alert_level
 
     assert compute_alert_level("High", 110, 0) == "Warning"
-    assert compute_alert_level("High", 60, 0) == "Watch"
+    assert compute_alert_level("High", 49, 74, month=7) == "Watch"
+    assert compute_alert_level("High", 50, 0, month=7) == "Warning"
+    assert compute_alert_level("High", 0, 75, month=1) == "Warning"
+    # Watch starts lower in the rainy season, when the ground is already wet
+    assert compute_alert_level("High", 18, 0, month=4) == "Watch"
+    assert compute_alert_level("High", 0, 36, month=11) == "Watch"
+    assert compute_alert_level("High", 29, 59, month=12) == "No Alert"
+    assert compute_alert_level("High", 30, 0, month=3) == "Watch"
     assert compute_alert_level("Moderate", 110, 0) == "Watch"
     assert compute_alert_level("Low", 150, 200) == "No Alert"
 
