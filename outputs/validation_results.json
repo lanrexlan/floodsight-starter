@@ -28,7 +28,8 @@
         "No Alert": 12467
       },
       "predicted_alert": "Watch",
-      "correct": true,
+      "correct": false,
+      "detected": true,
       "warning_pct": 0.0,
       "watch_pct": 50.0
     },
@@ -60,7 +61,8 @@
         "No Alert": 12467
       },
       "predicted_alert": "Watch",
-      "correct": true,
+      "correct": false,
+      "detected": true,
       "warning_pct": 0.0,
       "watch_pct": 50.0
     },
@@ -92,7 +94,8 @@
         "No Alert": 12467
       },
       "predicted_alert": "Watch",
-      "correct": true,
+      "correct": false,
+      "detected": true,
       "warning_pct": 0.0,
       "watch_pct": 50.0
     },
@@ -125,6 +128,7 @@
       },
       "predicted_alert": "No Alert",
       "correct": false,
+      "detected": false,
       "warning_pct": 0.0,
       "watch_pct": 0.0
     },
@@ -156,7 +160,8 @@
         "No Alert": 12467
       },
       "predicted_alert": "Watch",
-      "correct": true,
+      "correct": false,
+      "detected": true,
       "warning_pct": 0.0,
       "watch_pct": 50.0
     },
@@ -188,7 +193,8 @@
         "No Alert": 12467
       },
       "predicted_alert": "Watch",
-      "correct": true,
+      "correct": false,
+      "detected": true,
       "warning_pct": 0.0,
       "watch_pct": 50.0
     },
@@ -221,6 +227,7 @@
       },
       "predicted_alert": "No Alert",
       "correct": false,
+      "detected": false,
       "warning_pct": 0.0,
       "watch_pct": 0.0
     },
@@ -253,6 +260,7 @@
       },
       "predicted_alert": "Watch",
       "correct": true,
+      "detected": true,
       "warning_pct": 0.0,
       "watch_pct": 50.0
     },
@@ -284,7 +292,8 @@
         "No Alert": 12467
       },
       "predicted_alert": "Watch",
-      "correct": true,
+      "correct": false,
+      "detected": true,
       "warning_pct": 0.0,
       "watch_pct": 50.0
     },
@@ -317,6 +326,7 @@
       },
       "predicted_alert": "No Alert",
       "correct": false,
+      "detected": false,
       "warning_pct": 0.0,
       "watch_pct": 0.0
     },
@@ -348,7 +358,8 @@
         "No Alert": 12467
       },
       "predicted_alert": "Watch",
-      "correct": true,
+      "correct": false,
+      "detected": true,
       "warning_pct": 0.0,
       "watch_pct": 50.0
     },
@@ -380,7 +391,8 @@
         "No Alert": 12467
       },
       "predicted_alert": "Watch",
-      "correct": true,
+      "correct": false,
+      "detected": true,
       "warning_pct": 0.0,
       "watch_pct": 50.0
     },
@@ -413,6 +425,7 @@
       },
       "predicted_alert": "No Alert",
       "correct": false,
+      "detected": false,
       "warning_pct": 0.0,
       "watch_pct": 0.0
     },
@@ -444,7 +457,8 @@
         "No Alert": 6234
       },
       "predicted_alert": "Warning",
-      "correct": true,
+      "correct": false,
+      "detected": true,
       "warning_pct": 50.0,
       "watch_pct": 25.0
     },
@@ -477,6 +491,7 @@
       },
       "predicted_alert": "Watch",
       "correct": true,
+      "detected": true,
       "warning_pct": 0.0,
       "watch_pct": 50.0
     },
@@ -509,6 +524,7 @@
       },
       "predicted_alert": "Watch",
       "correct": true,
+      "detected": true,
       "warning_pct": 0.0,
       "watch_pct": 50.0
     },
@@ -540,7 +556,8 @@
         "No Alert": 12467
       },
       "predicted_alert": "Watch",
-      "correct": true,
+      "correct": false,
+      "detected": true,
       "warning_pct": 0.0,
       "watch_pct": 50.0
     },
@@ -572,14 +589,15 @@
         "No Alert": 12467
       },
       "predicted_alert": "Watch",
-      "correct": true,
+      "correct": false,
+      "detected": true,
       "warning_pct": 0.0,
       "watch_pct": 50.0
     }
   ],
   "summary": {
     "total_events": 18,
-    "correct": 14,
-    "accuracy_pct": 78
+    "correct": 3,
+    "accuracy_pct": 17
   }
 }

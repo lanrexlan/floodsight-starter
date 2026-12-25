@@ -134,8 +134,9 @@ def main():
         water_gdf = gpd.read_file(water_path)
     else:
         log.warning(
-            "No OSM water layer found at %s — distance-to-water will be "
-            "wrong (all zero). Run scripts/01_download_all.py without "
+            "No OSM water layer found at %s — distance-to-water will use "
+            "WorldCover open water only, so small rivers, streams and drains "
+            "will be missing. Run scripts/01_download_all.py without "
             "--skip-osm first.",
             water_path,
         )

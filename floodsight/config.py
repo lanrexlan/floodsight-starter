@@ -142,15 +142,18 @@ HAZARD_WEIGHTS = {
 
 RISK_CLASS_BREAKS = {
     # Updated for hazard_score (no population) — IMPROVEMENTS.md item 15.
-    # Quartiles of Lagos hazard_score distribution (24,933 cells, July 2026):
-    #   Q25=0.578 | Q50=0.640 | Q75=0.701  range 0.340–0.991
+    # Quartiles of Lagos hazard_score distribution (24,933 cells), recalculated
+    # December 2026 after the distance-to-water layer was corrected:
+    #   Q25=0.562 | Q50=0.638 | Q75=0.705  range 0.275–0.991
+    # (July 2026 values, from the faulty layer: 0.578 | 0.640 | 0.701)
+    # dashboard/index.html shows these numbers in its legend — keep in step.
     # Each band holds ~25% of cells (use --quantile flag when regenerating).
     # Population was excluded because it inflated risk_class in dense-but-dry
     # areas, causing false Watch alerts at just 25 mm rain.
-    "Low":       (0.00, 0.578),
-    "Moderate":  (0.578, 0.640),
-    "High":      (0.640, 0.701),
-    "Very High": (0.701, 1.01),
+    "Low":       (0.00, 0.562),
+    "Moderate":  (0.562, 0.638),
+    "High":      (0.638, 0.705),
+    "Very High": (0.705, 1.01),
 }
 
 # ---------------------------------------------------------------------------

@@ -43,6 +43,8 @@ dependencies:
   - pip:
       # --- Terrain analysis (pure-Python/numba, fine via pip) ---
       - pysheds==0.3.5
+      # --- OSM water layer (see floodsight/download/osm.py) ---
+      - osmium==4.3.1
       # --- Real-time data sources ---
       - earthaccess==0.10.0
       - cdsapi==0.7.3

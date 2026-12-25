@@ -118,6 +118,12 @@ retain the previous snapshot in version history. This is a proposal freeze, not
 approval or proof that no earlier external exposure occurred. The check is not
 yet integrated with model-training/release workflows.
 
+**December 2026 note.** `scored_grid.gpkg` and `floodsight/config.py` changed when
+the distance-to-water layer was corrected (`WATER_LAYER_CORRECTION.md`), so
+`--verify-freeze` now reports both as changed. This is expected. The snapshot was
+not refreshed, because that needs renewed review. Reserved reports were chosen by
+date and were not used to make or judge the correction.
+
 Next: obtain permission and actual measurements from the strongest local lead,
 recover original site provenance, and have a qualified local hydrology reviewer
 approve test design and decision-relevant error tolerances **before scoring**.
