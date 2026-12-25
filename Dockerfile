@@ -8,6 +8,7 @@ COPY floodsight ./floodsight
 COPY dashboard ./dashboard
 COPY scripts/prepare_release_assets.py ./scripts/prepare_release_assets.py
 COPY data/processed ./data/processed
+COPY data/validation ./data/validation
 COPY data/models ./data/models
 COPY floodsight.html privacy.html ./
 RUN python scripts/prepare_release_assets.py && useradd --uid 10001 --create-home floodsight && chown -R floodsight:floodsight /app

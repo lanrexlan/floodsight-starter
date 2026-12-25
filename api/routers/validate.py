@@ -16,6 +16,8 @@ import logging
 import time
 import urllib.request
 from datetime import date, timedelta
+from pathlib import Path
+from threading import Lock
 
 from fastapi import APIRouter, HTTPException, Request
 from floodsight.config import ALERT_UPGRADE, COASTAL_UPGRADE_LGAS, OGUN_UPGRADE_LGAS
@@ -226,6 +228,36 @@ FLOOD_EVENTS: list[dict] = [
 
 # ── In-process cache ──────────────────────────────────────────────────────
 _cached_results: list[dict] | None = None
+_compute_lock = Lock()   # one computation at a time on a small instance
+
+# Weather inputs for past events never change, but fetching them takes minutes
+# and the in-process cache is lost whenever the instance sleeps. The packaged
+# copy makes the first request fast; ?refresh=true still fetches them live.
+_INPUTS_PATH = Path(__file__).resolve().parents[2] / "data" / "validation" / "backtest_inputs.json"
+
+
+def _packaged_inputs() -> dict[str, dict]:
+    try:
+        return json.loads(_INPUTS_PATH.read_text(encoding="utf-8"))["events"]
+    except (OSError, ValueError, KeyError) as exc:
+        log.warning("Packaged back-test inputs unavailable (%s) — fetching live", exc)
+        return {}
+
+
+def _fetch_inputs(event: dict) -> dict:
+    """Fetch rainfall, soil-saturation, dam and coastal inputs for one event."""
+    try:
+        rain_24h, rain_72h = _fetch_rainfall_archive(event["peak_date"])
+    except Exception as exc:
+        log.warning("Could not fetch archive data for %s: %s", event["id"], exc)
+        rain_24h, rain_72h = 0.0, 0.0
+    return {
+        "rain_24h_mm": rain_24h,
+        "rain_72h_mm": rain_72h,
+        "antecedent_30d_mm": _fetch_antecedent_30d(event["peak_date"]),
+        "hist_dam": _fetch_historical_dam(event["peak_date"]),
+        "hist_coastal": _fetch_historical_coastal(event["peak_date"]),
+    }
 
 
 # ── Open-Meteo archive fetch ──────────────────────────────────────────────
@@ -494,30 +526,29 @@ def _describe_rain(mm: float) -> str:
 
 # ── Compute validation results ────────────────────────────────────────────
 
-def _compute_results() -> list[dict]:
+def _compute_results(live: bool = False) -> list[dict]:
     from api.data_provider import get_grid
     from floodsight.alerts.engine import compute_alert_level
 
     gdf, _ = get_grid()
+    packaged = {} if live else _packaged_inputs()
     results = []
+    fetched = 0
 
-    for i, event in enumerate(FLOOD_EVENTS):
-        if i > 0:
-            time.sleep(1)   # be polite to Open-Meteo; avoids connection resets
-        try:
-            rain_24h, rain_72h = _fetch_rainfall_archive(event["peak_date"])
-        except Exception as exc:
-            log.warning("Could not fetch archive data for %s: %s", event["id"], exc)
-            rain_24h, rain_72h = 0.0, 0.0
+    for event in FLOOD_EVENTS:
+        inputs = packaged.get(event["id"])
+        if inputs is None:
+            if fetched:
+                time.sleep(1)   # be polite to Open-Meteo; avoids connection resets
+            inputs = _fetch_inputs(event)
+            fetched += 1
 
-        # Antecedent 30-day soil saturation — politely sleep a moment first
-        # since we just fetched the event rainfall (multiple parallel calls)
-        antecedent_30d = _fetch_antecedent_30d(event["peak_date"])
+        rain_24h       = inputs["rain_24h_mm"]
+        rain_72h       = inputs["rain_72h_mm"]
+        antecedent_30d = inputs["antecedent_30d_mm"]
+        hist_dam       = inputs["hist_dam"]
+        hist_coastal   = inputs["hist_coastal"]
         log.info("  %s — 30-day antecedent: %.0f mm", event["id"], antecedent_30d)
-
-        # Historical non-rainfall signals (GloFAS dam + ERA5-Ocean coastal)
-        hist_dam     = _fetch_historical_dam(event["peak_date"])
-        hist_coastal = _fetch_historical_coastal(event["peak_date"])
 
         coastal_active = bool(hist_coastal and (hist_coastal.get("advisory")
                                                 or hist_coastal.get("high_tide")))
@@ -614,7 +645,9 @@ def get_validation_events(request: Request, refresh: bool = False):
     global _cached_results
     if _cached_results is None or refresh:
         try:
-            _cached_results = _compute_results()
+            with _compute_lock:
+                if _cached_results is None or refresh:
+                    _cached_results = _compute_results(live=refresh)
         except Exception as exc:
             log.error("Validation computation failed: %s", exc)
             raise HTTPException(status_code=500, detail=str(exc)) from exc
@@ -646,6 +679,7 @@ def get_validation_events(request: Request, refresh: bool = False):
             "limitations": "Selected known flood events only. No non-flood control days or measured operational lead times; precision and false-alarm rate cannot be inferred.",
             "total_events":            total,
             "correct":                 correct,
+            "detected":                sum(1 for r in _cached_results if r["detected"]),
             "accuracy_pct":            round(correct / total * 100) if total else 0,
             "meaningful_rain_events":  len(meaningful),
             "meaningful_correct":      meaningful_correct,
