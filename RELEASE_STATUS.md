@@ -4,6 +4,8 @@ Current stage: controlled advisory pilot preparation, not a market-approved auto
 
 **SMS update, 25 December 2026.** The owner, Habeeb Adegoke, confirms that SMS delivery works. He received FloodSight messages for more than a month during a pilot and reports that they were accurate. This is the owner's account; the message log has not yet been added, so accuracy and false alarms have not been measured. `PILOT_SMS_RECORD.md` is where that log belongs. The 5 October entries below that describe SMS as untested are kept as a record of that date.
 
+**Alert thresholds, December 2026.** Reset by the owner after measuring how often alerts fire on ordinary days. The live service would have flagged 11 of the 18 past floods, not the 14 reported earlier. See `ALERT_THRESHOLDS.md`.
+
 **Distance-to-water correction, December 2026.** The water layer behind the risk map was wrong and has been corrected. See `WATER_LAYER_CORRECTION.md`.
 
 The UX/scheduler changes in `UX_OPS_FIXES.md` are merged and deployment-verified through PR #3. PR #4 merged the backup/restore helpers and aggregate receipts as `28e84134a957628b5d13e50fea9e42c5947d22e2`; its branch CI passed and Render reported that merge commit live on 6 October. The newer encryption helper/evidence is separate on `codex/floodsight-encrypted-offsite-backup` for review. Render follows main. Private archives, recovery keys and recovery logs are not part of the repository. See `PILOT_ACCEPTANCE.md` for acceptance gates and `SCIENTIFIC_VALIDATION.md` and `AUTHOR_SOURCE_PLAN.md` for evidence and source decisions, including the declined underlying-data request.

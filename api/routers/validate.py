@@ -332,7 +332,7 @@ def _fetch_nasa_power(peak_date: str) -> tuple[float, float]:
 def _fetch_antecedent_30d(peak_date: str) -> float:
     """
     Fetch 30-day accumulated rainfall ending on peak_date-1 from NASA POWER.
-    Used to detect soil-saturation conditions (see RAIN_ANTECEDENT_SAT_30D_MM).
+    Shown as context only; it does not affect the alert level.
     Returns accumulated mm, or 0.0 on failure.
     """
     d = date.fromisoformat(peak_date)
@@ -570,7 +570,7 @@ def _compute_results(live: bool = False) -> list[dict]:
         for i, risk_class in enumerate(gdf["risk_class"]):
             level = compute_alert_level(
                 risk_class, rain_24h, rain_72h,
-                antecedent_30d_mm=antecedent_30d,
+                month=date.fromisoformat(event["peak_date"]).month,
             )
             if has_lga and lga_list:
                 lga = str(lga_list[i])

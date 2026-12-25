@@ -65,6 +65,8 @@ only drawn in High and Very High squares.
 
 ## Past floods
 
+> Later correction: the live service flagged 11 of 18, not 14. See `ALERT_THRESHOLDS.md`.
+
 Unchanged: 14 of 18 flagged, 3 of 18 at the same severity, on both the old and the
 corrected map. **This test cannot show that the new map is better.** Classes are
 quartiles, so half of all squares are always High or Very High, and the alert level
