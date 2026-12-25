@@ -62,7 +62,7 @@ def test_pending_delivery_counts_null_provider_status(database):
 def test_private_tables_and_functions_not_exposed(database):
     with database.connect(DATABASE_URL) as conn:
         for role in ('anon', 'authenticated'):
-            for table in ('prediction_log', 'verifications', 'dispatch_cells', 'briefing_log',
+            for table in ('prediction_log', 'verifications', 'dispatch_cells', 'flood_reports', 'briefing_log',
                           'chew_subscribers', 'health_alerts', 'chew_responses', 'mel_events'):
                 assert conn.execute("SELECT has_table_privilege(%s,%s,'SELECT')", (role,table)).fetchone()[0] is False
             assert conn.execute("SELECT has_function_privilege(%s,'deactivate_stale_subscribers()','EXECUTE')", (role,)).fetchone()[0] is False
@@ -104,3 +104,57 @@ def test_retention_removes_old_optouts_and_expired_codes(database):
         conn.execute("INSERT INTO subscribers(phone,lat,lon,active,deactivated_at) VALUES ('+2340000000001',6.52,3.37,false,now()-interval '31 days')")
         conn.execute("SELECT cleanup_personal_data()")
         assert conn.execute("SELECT count(*) FROM subscribers WHERE phone='+2340000000001'").fetchone()[0] == 0
+
+
+def add_report(conn, reporter="r1", source="map", message=None, cell="1"):
+    return conn.execute("SELECT add_flood_report('2026-07-10',%s,6.5,3.3,'Kosofe',true,0.5,%s,'Watch',%s,%s)",
+                        (cell, source, reporter, message)).fetchone()[0]
+
+
+@pytest.fixture
+def reports_db(database):
+    root = Path(__file__).resolve().parents[1]
+    with database.connect(DATABASE_URL, autocommit=True) as conn:
+        # Repeatable, and restored here because another test reruns 07.
+        for _ in range(2):
+            conn.execute((root / "scripts/sql/08_flood_reports.sql").read_text(encoding="utf-8"))
+        conn.execute("TRUNCATE flood_reports")
+    yield database
+
+
+def test_flood_report_limits_hold_across_connections(reports_db):
+    def attempt(_):
+        with reports_db.connect(DATABASE_URL) as conn:
+            return add_report(conn)
+    with ThreadPoolExecutor(12) as pool:
+        outcomes = list(pool.map(attempt, range(12)))
+    assert outcomes.count("stored") == 6 and outcomes.count("limited") == 6
+    with reports_db.connect(DATABASE_URL) as conn:
+        assert add_report(conn, reporter="someone-else") == "stored"
+
+
+def test_repeated_sms_callback_is_stored_once(reports_db):
+    with reports_db.connect(DATABASE_URL) as conn:
+        assert [add_report(conn, source="sms", message="ATX") for _ in range(2)] == ["stored", "duplicate"]
+
+
+def test_map_flood_of_reports_is_capped_but_sms_still_works(reports_db):
+    with reports_db.connect(DATABASE_URL) as conn:
+        conn.execute("""INSERT INTO flood_reports (event_date,cell_id,lat,lon,flooded,source,reporter_key)
+                        SELECT '2026-07-10','1',6.5,3.3,true,'map','bot'||n FROM generate_series(1,1000) n""")
+        assert add_report(conn, reporter="new") == "busy"
+        assert add_report(conn, reporter="new", source="sms", message="A") == "stored"
+
+
+def test_flood_reports_private_and_deleted_after_24_months(reports_db):
+    with reports_db.connect(DATABASE_URL) as conn:
+        add_report(conn)
+        add_report(conn, reporter="old")
+        conn.execute("UPDATE flood_reports SET created_at = now() - interval '25 months' WHERE reporter_key='old'")
+        conn.execute("SELECT cleanup_personal_data()")
+        assert conn.execute("SELECT array_agg(reporter_key) FROM flood_reports").fetchone()[0] == ["r1"]
+        conn.execute("SET ROLE service_role")
+        assert add_report(conn, reporter="via-service") == "stored"
+        conn.execute("SET ROLE anon")
+        with pytest.raises(reports_db.errors.InsufficientPrivilege):
+            add_report(conn, reporter="anon")

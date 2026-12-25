@@ -11,6 +11,7 @@ Results cached 30 min in-process.
 from __future__ import annotations
 
 import logging
+import time
 
 from fastapi import APIRouter, HTTPException, Query
 
@@ -60,6 +61,23 @@ def get_rainfall_forecast(
     except Exception as exc:
         log.error("Unexpected error in forecast endpoint: %s", exc)
         raise HTTPException(status_code=500, detail="Internal forecast error") from exc
+
+
+# Last computed alert levels, so a flood report can note the alert that was
+# showing without waiting for a new forecast.
+_last_levels: dict = {"at": 0.0, "levels": {}}
+
+
+def _remember_levels(cell_ids, levels: list[str]) -> None:
+    global _last_levels
+    _last_levels = {"at": time.time(), "levels": dict(zip(map(str, cell_ids), levels))}
+
+
+def recent_level(cell_id: str, max_age_s: int = 3 * 3600) -> str | None:
+    """Alert level last shown for a cell, or None if not known recently."""
+    if time.time() - _last_levels["at"] > max_age_s:
+        return None
+    return _last_levels["levels"].get(cell_id)
 
 
 # ---------------------------------------------------------------------------
@@ -145,6 +163,8 @@ def get_grid_alerts(
         if _dam_active and lga in OGUN_UPGRADE_LGAS:
             level = ALERT_UPGRADE.get(level, level)
         alert_levels.append(level)
+
+    _remember_levels(gdf["cell_id"], alert_levels)
 
     # 6. Count levels + per-LGA breakdown
     counts: dict[str, int] = {"Warning": 0, "Watch": 0, "No Alert": 0}

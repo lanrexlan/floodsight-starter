@@ -526,3 +526,10 @@ input[type="range"] {
 .result-item[aria-selected="true"] { background: #19384b; outline: 2px solid #90caf9; }
 .api-footer .lga-btn { margin: 8px 0; }
 .api-footer a { color: #90caf9; }
+
+/* ── Flood report ── */
+.report-box { border-top: 1px solid var(--panel-border); margin-top: 14px; padding-top: 12px; }
+.report-box[hidden], .report-box [hidden] { display: none; }
+.report-question { font-size: 14px; font-weight: 600; margin: 0 0 4px; }
+.report-box .lga-btn { min-height: 44px; }
+.report-box .lga-row { margin-bottom: 10px; }
