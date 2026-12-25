@@ -6,6 +6,16 @@ from time import monotonic
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse
 
+# The lab's own website. It reads this API from the browser and embeds the
+# public flood map, so both CORS and the frame policy must allow it.
+SITE_ORIGINS = ("https://rankineinnovationlab.com", "https://www.rankineinnovationlab.com")
+
+
+def frame_ancestors(path: str) -> str:
+    """Only the public flood map may be embedded, and only by our own website."""
+    is_public_map = path.startswith("/dashboard") and not path.startswith("/dashboard/health")
+    return " ".join(("'self'", *SITE_ORIGINS)) if is_public_map else "'self'"
+
 
 class RequestProtection(BaseHTTPMiddleware):
     def __init__(self, app):
@@ -45,6 +55,6 @@ class RequestProtection(BaseHTTPMiddleware):
             "font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; "
             "connect-src 'self' http://localhost:8000 https://*.cartocdn.com https://*.supabase.co https://floodsight-starter.onrender.com; "
             "worker-src 'self' blob:; frame-src 'self' https://floodsight-starter.onrender.com; "
-            "object-src 'none'; base-uri 'self'; frame-ancestors 'self'"
+            "object-src 'none'; base-uri 'self'; frame-ancestors " + frame_ancestors(request.url.path)
         )
         return response

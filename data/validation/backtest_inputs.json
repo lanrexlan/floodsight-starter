@@ -1,0 +1,224 @@
+{
+ "captured_on": "2026-12-25",
+ "captured_from": "GET /validate/events on the live service",
+ "sources": "NASA POWER rainfall (ERA5/Open-Meteo fallback); GloFAS discharge via Open-Meteo Flood API",
+ "note": "Inputs only. Alert levels are recomputed from current thresholds. Use ?refresh=true to fetch the inputs again.",
+ "events": {
+  "2011_07": {
+   "rain_24h_mm": 47.0,
+   "rain_72h_mm": 60.3,
+   "antecedent_30d_mm": 246.0,
+   "hist_dam": {
+    "advisory": false,
+    "max_discharge_m3s": 7.5,
+    "peak_day": "2011-07-10",
+    "threshold_m3s": 300.0
+   },
+   "hist_coastal": null
+  },
+  "2012_07": {
+   "rain_24h_mm": 12.7,
+   "rain_72h_mm": 53.1,
+   "antecedent_30d_mm": 327.0,
+   "hist_dam": {
+    "advisory": false,
+    "max_discharge_m3s": 4.1,
+    "peak_day": "2012-07-03",
+    "threshold_m3s": 300.0
+   },
+   "hist_coastal": null
+  },
+  "2017_06": {
+   "rain_24h_mm": 12.2,
+   "rain_72h_mm": 94.7,
+   "antecedent_30d_mm": 243.4,
+   "hist_dam": {
+    "advisory": false,
+    "max_discharge_m3s": 2.7,
+    "peak_day": "2017-06-20",
+    "threshold_m3s": 300.0
+   },
+   "hist_coastal": null
+  },
+  "2019_07": {
+   "rain_24h_mm": 4.7,
+   "rain_72h_mm": 9.5,
+   "antecedent_30d_mm": 282.1,
+   "hist_dam": {
+    "advisory": false,
+    "max_discharge_m3s": 2.1,
+    "peak_day": "2019-07-10",
+    "threshold_m3s": 300.0
+   },
+   "hist_coastal": null
+  },
+  "2020_06": {
+   "rain_24h_mm": 59.2,
+   "rain_72h_mm": 84.7,
+   "antecedent_30d_mm": 261.7,
+   "hist_dam": {
+    "advisory": false,
+    "max_discharge_m3s": 2.9,
+    "peak_day": "2020-06-19",
+    "threshold_m3s": 300.0
+   },
+   "hist_coastal": null
+  },
+  "2022_07": {
+   "rain_24h_mm": 5.8,
+   "rain_72h_mm": 21.9,
+   "antecedent_30d_mm": 334.3,
+   "hist_dam": {
+    "advisory": false,
+    "max_discharge_m3s": 3.3,
+    "peak_day": "2022-07-05",
+    "threshold_m3s": 300.0
+   },
+   "hist_coastal": null
+  },
+  "2022_10": {
+   "rain_24h_mm": 3.8,
+   "rain_72h_mm": 10.9,
+   "antecedent_30d_mm": 266.9,
+   "hist_dam": {
+    "advisory": false,
+    "max_discharge_m3s": 1.4,
+    "peak_day": "2022-10-08",
+    "threshold_m3s": 300.0
+   },
+   "hist_coastal": null
+  },
+  "2023_06": {
+   "rain_24h_mm": 19.3,
+   "rain_72h_mm": 55.2,
+   "antecedent_30d_mm": 271.4,
+   "hist_dam": {
+    "advisory": false,
+    "max_discharge_m3s": 2.2,
+    "peak_day": "2023-06-15",
+    "threshold_m3s": 300.0
+   },
+   "hist_coastal": null
+  },
+  "2015_07": {
+   "rain_24h_mm": 7.9,
+   "rain_72h_mm": 23.7,
+   "antecedent_30d_mm": 173.0,
+   "hist_dam": {
+    "advisory": false,
+    "max_discharge_m3s": 1.6,
+    "peak_day": "2015-07-16",
+    "threshold_m3s": 300.0
+   },
+   "hist_coastal": null
+  },
+  "2016_07": {
+   "rain_24h_mm": 2.6,
+   "rain_72h_mm": 6.3,
+   "antecedent_30d_mm": 91.9,
+   "hist_dam": {
+    "advisory": false,
+    "max_discharge_m3s": 2.2,
+    "peak_day": "2016-07-21",
+    "threshold_m3s": 300.0
+   },
+   "hist_coastal": null
+  },
+  "2018_06": {
+   "rain_24h_mm": 29.2,
+   "rain_72h_mm": 64.4,
+   "antecedent_30d_mm": 183.4,
+   "hist_dam": {
+    "advisory": false,
+    "max_discharge_m3s": 2.9,
+    "peak_day": "2018-06-23",
+    "threshold_m3s": 300.0
+   },
+   "hist_coastal": null
+  },
+  "2019_10": {
+   "rain_24h_mm": 0.3,
+   "rain_72h_mm": 40.4,
+   "antecedent_30d_mm": 480.8,
+   "hist_dam": {
+    "advisory": false,
+    "max_discharge_m3s": 11.9,
+    "peak_day": "2019-10-19",
+    "threshold_m3s": 300.0
+   },
+   "hist_coastal": null
+  },
+  "2021_07a": {
+   "rain_24h_mm": 0.3,
+   "rain_72h_mm": 12.8,
+   "antecedent_30d_mm": 179.7,
+   "hist_dam": {
+    "advisory": false,
+    "max_discharge_m3s": 0.9,
+    "peak_day": "2021-07-09",
+    "threshold_m3s": 300.0
+   },
+   "hist_coastal": null
+  },
+  "2021_07b": {
+   "rain_24h_mm": 124.4,
+   "rain_72h_mm": 157.8,
+   "antecedent_30d_mm": 191.0,
+   "hist_dam": {
+    "advisory": false,
+    "max_discharge_m3s": 12.2,
+    "peak_day": "2021-07-16",
+    "threshold_m3s": 300.0
+   },
+   "hist_coastal": null
+  },
+  "2022_06": {
+   "rain_24h_mm": 10.8,
+   "rain_72h_mm": 85.0,
+   "antecedent_30d_mm": 270.4,
+   "hist_dam": {
+    "advisory": false,
+    "max_discharge_m3s": 3.8,
+    "peak_day": "2022-06-16",
+    "threshold_m3s": 300.0
+   },
+   "hist_coastal": null
+  },
+  "2023_09": {
+   "rain_24h_mm": 2.2,
+   "rain_72h_mm": 28.2,
+   "antecedent_30d_mm": 261.1,
+   "hist_dam": {
+    "advisory": false,
+    "max_discharge_m3s": 3.5,
+    "peak_day": "2023-09-16",
+    "threshold_m3s": 300.0
+   },
+   "hist_coastal": null
+  },
+  "2024_06": {
+   "rain_24h_mm": 10.6,
+   "rain_72h_mm": 65.5,
+   "antecedent_30d_mm": 250.8,
+   "hist_dam": {
+    "advisory": false,
+    "max_discharge_m3s": 2.4,
+    "peak_day": "2024-06-27",
+    "threshold_m3s": 300.0
+   },
+   "hist_coastal": null
+  },
+  "2024_07": {
+   "rain_24h_mm": 33.9,
+   "rain_72h_mm": 84.4,
+   "antecedent_30d_mm": 306.6,
+   "hist_dam": {
+    "advisory": false,
+    "max_discharge_m3s": 3.0,
+    "peak_day": "2024-07-04",
+    "threshold_m3s": 300.0
+   },
+   "hist_coastal": null
+  }
+ }
+}

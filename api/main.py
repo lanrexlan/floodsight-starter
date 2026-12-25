@@ -30,7 +30,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.middleware.gzip import GZipMiddleware
-from api.security import RequestProtection
+from api.security import RequestProtection, SITE_ORIGINS
 
 from api.routers import alerts, depth, dispatch, forecast, health, incoming, risk, subscribe, validate, verify
 
@@ -90,7 +90,8 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[s.strip() for s in os.getenv("CORS_ORIGINS", "http://localhost:8000,http://127.0.0.1:8000").split(",") if s.strip()],
+    # CORS_ORIGINS adds to the lab's own website; it cannot lock the website out.
+    allow_origins=[*SITE_ORIGINS, *(s.strip() for s in os.getenv("CORS_ORIGINS", "http://localhost:8000,http://127.0.0.1:8000").split(",") if s.strip())],
     allow_methods=["GET", "POST", "DELETE"],
     allow_headers=["Content-Type", "Authorization"],
 )
