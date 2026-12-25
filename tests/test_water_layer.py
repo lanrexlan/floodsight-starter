@@ -93,10 +93,19 @@ def test_packaged_maps_hold_exactly_one_layer(name):
 
 def test_class_breaks_match_the_packaged_grid(grid):
     """Breaks, stored classes and the dashboard legend must move together."""
-    quartiles = grid.hazard_score.quantile([0.25, 0.5, 0.75]).round(3).tolist()
+    from floodsight.config import SCORE_SCALE_PATH
+    quartiles = [round(edge, 3) for edge in json.loads(SCORE_SCALE_PATH.read_text())["class_edges"]]
     assert [RISK_CLASS_BREAKS[c][1] for c in ("Low", "Moderate", "High")] == pytest.approx(quartiles)
     legend = (PROCESSED_DIR.parents[1] / "dashboard" / "index.html").read_text(encoding="utf-8")
     assert all(f"{q:.3f}" in legend for q in quartiles)
+
+
+def test_stored_classes_follow_the_fixed_scale(grid):
+    from floodsight.config import SCORE_SCALE_PATH
+    low, middle, high = json.loads(SCORE_SCALE_PATH.read_text())["class_edges"]
+    expected = np.select([grid.hazard_score <= low, grid.hazard_score <= middle, grid.hazard_score <= high],
+                         ["Low", "Moderate", "High"], "Very High")
+    assert (grid.risk_class == expected).all()
 
 
 def test_lga_index_belongs_to_the_packaged_grid():

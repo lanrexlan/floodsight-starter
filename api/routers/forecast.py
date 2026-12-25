@@ -106,8 +106,8 @@ def get_grid_alerts(
           "alert_counts":  {"Warning": 1234, "Watch": 5678, "No Alert": 46163},
           "highest_alert": "Warning",
           "lga_alerts":    {"Kosofe": 980, "Alimosho": 710, ...},
-          "total_cells":   24933,
-          "spatial_mode":  "imerg+gfs" | "gfs_9point",
+          "total_cells":   50983,
+          "spatial_mode":  "IMERG_early+gfs" | "gfs_points",
           "forecast": { ...city-centre summary for the status card... }
         }
     """
@@ -121,7 +121,7 @@ def get_grid_alerts(
         _try_imerg_observed,
     )
 
-    # 1. Fetch spatial rainfall grid (9 points in parallel, 30-min cache)
+    # 1. Fetch spatial rainfall grid (all points in parallel, 30-min cache)
     try:
         rainfall_grid = fetch_rainfall_grid()
     except RuntimeError as exc:
@@ -133,7 +133,7 @@ def get_grid_alerts(
         # e.g. "IMERG_early+gfs" or "IMERG_late+gfs"
         spatial_mode = f"{imerg_source}+gfs"
     else:
-        spatial_mode = "gfs_9point"
+        spatial_mode = "gfs_points"
 
     # 3. Interpolate per-cell rainfall
     gdf, _ = get_grid()

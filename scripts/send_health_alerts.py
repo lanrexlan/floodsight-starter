@@ -100,7 +100,7 @@ def main(dry_run: bool = False) -> int:
     # truncated to the top 6 LGAs, so pilot LGAs could be dropped entirely.
     #
     # Deriving the level from alert_levels + the grid features is exact and
-    # covers all 15 LGAs.
+    # covers all 20 LGAs.
     # ------------------------------------------------------------------
     _RANK = {"No Alert": 0, "Watch": 1, "Warning": 2}
     features = grid_geojson.get("features", [])

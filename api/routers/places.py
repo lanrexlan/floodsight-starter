@@ -4,13 +4,15 @@ from api.coordinates import validate_location
 
 router = APIRouter(prefix="/places", tags=["places"])
 PLACES = [
-    ("Agege", 6.622, 3.322), ("Ajeromi-Ifelodun", 6.464, 3.321),
+    ("Agege", 6.622, 3.322), ("Ajeromi-Ifelodun", 6.456, 3.336),
     ("Alimosho", 6.580, 3.270), ("Amuwo-Odofin", 6.468, 3.293),
-    ("Eti-Osa", 6.431, 3.505), ("Ifako-Ijaiye", 6.642, 3.312),
+    ("Apapa", 6.438, 3.376), ("Shomolu", 6.541, 3.383),
+    ("Badagry", 6.417, 2.885), ("Epe", 6.584, 3.983), ("Ibeju-Lekki", 6.470, 3.860),
+    ("Eti-Osa", 6.431, 3.505), ("Ifako-Ijaiye", 6.664, 3.318),
     ("Ikeja", 6.597, 3.340), ("Ikorodu", 6.619, 3.506),
     ("Kosofe", 6.582, 3.408), ("Lagos Island", 6.453, 3.394),
-    ("Lagos Mainland", 6.518, 3.364), ("Mushin", 6.536, 3.350),
-    ("Ojo", 6.464, 3.179), ("Oshodi-Isolo", 6.543, 3.354),
+    ("Lagos Mainland", 6.497, 3.384), ("Mushin", 6.536, 3.350),
+    ("Ojo", 6.464, 3.179), ("Oshodi-Isolo", 6.535, 3.313),
     ("Surulere", 6.497, 3.353),
 ]
 

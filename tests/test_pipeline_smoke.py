@@ -233,12 +233,9 @@ def test_alert_upgrade_map_completeness():
     assert ALERT_UPGRADE["Warning"]  == "Warning"
 
 
-def test_config_lga_sets_exclude_non_grid_lgas():
-    from floodsight.config import COASTAL_UPGRADE_LGAS, OGUN_UPGRADE_LGAS
-    excluded_from_grid = {"Badagry", "Epe", "Ibeju-Lekki", "Shomolu"}
-    for lga in excluded_from_grid:
-        assert lga not in COASTAL_UPGRADE_LGAS
-        assert lga not in OGUN_UPGRADE_LGAS
+def test_outer_coast_follows_the_tide_rule():
+    from floodsight.config import COASTAL_UPGRADE_LGAS, OUTER_LGAS
+    assert OUTER_LGAS <= COASTAL_UPGRADE_LGAS
 
 
 if __name__ == "__main__":

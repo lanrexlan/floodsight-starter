@@ -20,6 +20,7 @@ defaults.
 
 from __future__ import annotations
 
+import json
 import logging
 
 import numpy as np
@@ -36,17 +37,21 @@ logging.basicConfig(level=logging.INFO)
 log = logging.getLogger(__name__)
 
 
-def _normalize(series: pd.Series, higher_is_riskier: bool) -> pd.Series:
+def _normalize(series: pd.Series, higher_is_riskier: bool, limits=None) -> pd.Series:
     """Min-max normalize to [0, 1]. If higher raw values mean *lower*
     risk (e.g. elevation, distance to water), the series is inverted
-    first so that 1.0 always means 'most risky' after normalization."""
+    first so that 1.0 always means 'most risky' after normalization.
+
+    limits: fixed (lowest, highest) raw values to use instead of this data's
+    own. Values beyond them count as the limit."""
     s = series.astype(float)
+    low, high = limits if limits is not None else (s.min(), s.max())
+    s = s.clip(low, high)
     if not higher_is_riskier:
-        s = -s
-    s_min, s_max = s.min(), s.max()
-    if s_max - s_min == 0:
+        s, low, high = -s, -high, -low
+    if high - low == 0:
         return pd.Series(np.zeros(len(s)), index=s.index)
-    return (s - s_min) / (s_max - s_min)
+    return (s - low) / (high - low)
 
 
 # Land cover risk lookup, keyed by ESA WorldCover class codes.
@@ -66,8 +71,30 @@ LANDCOVER_RISK = {
 }
 
 
-def compute_flood_score(df: pd.DataFrame, use_quantile_breaks: bool = False) -> pd.DataFrame:
+def measure_scale(df: pd.DataFrame, hazard_score: pd.Series) -> dict:
+    """The scoring scale of a grid: lowest and highest value of each factor, and
+    the scores where one class becomes the next."""
+    water = df["dist_to_water_m"].clip(upper=WATER_DISTANCE_LIMIT_M)
+    factors = {"risk_elev": df["elevation_m"], "risk_slope": df["slope_deg"], "risk_flow": df["flow_accum"],
+               "risk_waterdist": water, "risk_pop": df["population_density"]}
+    return {"limits": {name: [float(s.min()), float(s.max())] for name, s in factors.items()},
+            "class_edges": [float(q) for q in hazard_score.quantile([0.25, 0.5, 0.75])]}
+
+
+def load_scale(path) -> dict | None:
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+
+
+def compute_flood_score(
+    df: pd.DataFrame, use_quantile_breaks: bool = False, scale: dict | None = None
+) -> pd.DataFrame:
     """
+    scale: a fixed scoring scale from measure_scale(). A square then gets the
+    same score and class whatever other squares are in df, so adding new areas
+    to the map cannot change existing ones. Without it, every score depends on
+    the lowest and highest values in df. Takes precedence over
+    use_quantile_breaks.
+
     df must have columns: elevation_m, slope_deg, flow_accum,
     dist_to_water_m, landcover_class, population_density.
     Returns df with risk_elev..risk_pop, flood_score, and risk_class added.
@@ -112,7 +139,7 @@ def compute_flood_score(df: pd.DataFrame, use_quantile_breaks: bool = False) -> 
             active_weights.pop(factor, None)
             df[factor] = 0.0
         else:
-            df[factor] = _normalize(series, higher_is_riskier=higher_is_riskier)
+            df[factor] = _normalize(series, higher_is_riskier, scale["limits"][factor] if scale else None)
 
     df["risk_landcover"] = df["landcover_class"].map(LANDCOVER_RISK).fillna(0.5)
     if "risk_landcover" not in active_weights:
@@ -150,7 +177,10 @@ def compute_flood_score(df: pd.DataFrame, use_quantile_breaks: bool = False) -> 
     else:
         df["hazard_score"] = df["flood_score"]   # fallback: all hazard factors missing
 
-    if use_quantile_breaks:
+    if scale:
+        df["risk_class"] = pd.cut(df["hazard_score"], [-np.inf, *scale["class_edges"], np.inf],
+                                  labels=["Low", "Moderate", "High", "Very High"]).astype(object).fillna("Unknown")
+    elif use_quantile_breaks:
         df["risk_class"] = _classify_quantile(df["hazard_score"])
         log.info(
             "Using QUANTILE-based risk classes (each class ~25%% of "

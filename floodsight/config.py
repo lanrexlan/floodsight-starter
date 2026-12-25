@@ -44,45 +44,43 @@ for _d in (RAW_DIR, PROCESSED_DIR, MODELS_DIR):
     _d.mkdir(parents=True, exist_ok=True)
 
 # ---------------------------------------------------------------------------
-# Area of interest — Phase 13: city-wide Lagos (15 flood-prone LGAs)
-# Bounding box in WGS84 (lon_min, lat_min, lon_max, lat_max).
+# Area of interest.
 #
-# Expanded from the original 3-LGA pilot (Eti-Osa, Lagos Island, Kosofe)
-# to 15 of Lagos State's 20 LGAs — all the high-density, regularly-flooded
-# urban districts.  Excluded 5 (Apapa, Badagry, Epe, Ibeju-Lekki, Shomolu):
-# Badagry, Epe, and Ibeju-Lekki are largely rural / coastal with fewer
-# documented flood events; Apapa is predominantly industrial port area;
-# Shomolu is very small and partly captured by neighbouring LGA data.
+# AOI_LGAS maps the name used everywhere in FloodSight to the exact spelling in
+# the boundary file (geoBoundaries ADM2). Names are matched exactly and a missing
+# one is an error. Until December 2026 they were matched loosely, and five LGAs
+# whose spelling differs ("Eti-Osa" / "Eti Osa") were dropped without a word: the
+# map covered 10 LGAs while the documentation said 15.
 #
-# Resolution changed from 30 m → 200 m to keep the total cell count
-# comparable to the old 3-LGA/30m grid (~54 k cells):
-#   15 LGAs × Lagos land area share × (30/200)²  ≈  56 k cells
-# This holds Render 512 MB memory within safe bounds while delivering
-# neighbourhood-scale (200 m × 200 m = ~4 ha / ~2 city blocks) resolution.
+# All 20 Lagos LGAs. See COVERAGE.md.
 #
-# The bounding box is generous — the grid is clipped to the actual GADM
-# LGA polygons so cells over the ocean/lagoon are dropped automatically.
+# The bounding box is generous. The grid is clipped to the LGA outlines.
 # ---------------------------------------------------------------------------
 
-AOI_BBOX = (3.00, 6.30, 3.80, 6.80)  # lon_min, lat_min, lon_max, lat_max
+AOI_BBOX = (2.66, 6.30, 4.40, 6.80)  # lon_min, lat_min, lon_max, lat_max
 AOI_NAME = "lagos_city"
-AOI_LGAS = [
-    "Agege",
-    "Ajeromi-Ifelodun",
-    "Alimosho",
-    "Amuwo-Odofin",
-    "Eti-Osa",
-    "Ifako-Ijaiye",
-    "Ikeja",
-    "Ikorodu",
-    "Kosofe",
-    "Lagos Island",
-    "Lagos Mainland",
-    "Mushin",
-    "Ojo",
-    "Oshodi-Isolo",
-    "Surulere",
-]
+AOI_LGAS: dict[str, str] = {
+    "Agege": "Agege",
+    "Ajeromi-Ifelodun": "Ajeromi/Ifelodun",
+    "Alimosho": "Alimosho",
+    "Amuwo-Odofin": "Amuwo Odofin",
+    "Apapa": "Apapa",
+    "Badagry": "Badagry",
+    "Epe": "Epe",
+    "Eti-Osa": "Eti Osa",
+    "Ibeju-Lekki": "Ibeju Lekki",
+    "Ifako-Ijaiye": "Ifako/Ijaye",
+    "Ikeja": "Ikeja",
+    "Ikorodu": "Ikorodu",
+    "Kosofe": "Kosofe",
+    "Lagos Island": "Lagos Island",
+    "Lagos Mainland": "Lagos Mainland",
+    "Mushin": "Mushin",
+    "Ojo": "Ojo",
+    "Oshodi-Isolo": "Oshodi/Isolo",
+    "Shomolu": "Shomolu",
+    "Surulere": "Surulere",
+}
 AOI_COUNTRY_ISO3 = "NGA"
 
 # Working CRS for all raster/vector processing (UTM 31N — correct zone for
@@ -95,9 +93,17 @@ WGS84 = "EPSG:4326"
 # Grid
 # ---------------------------------------------------------------------------
 
-GRID_RESOLUTION_M = 200  # Phase 13: 200 m city-wide grid (was 30 m for pilot)
-                          # 200 m keeps total cell count ≈ 56 k across 15 LGAs,
-                          # matching the old 54 k at 30 m over 3 LGAs.
+GRID_RESOLUTION_M = 200
+
+# Badagry, Epe and Ibeju-Lekki are mostly rural and together twice the size of
+# the other seventeen LGAs. Squares of 200 m there would more than double the map
+# download on every phone.
+OUTER_RESOLUTION_M = 400
+OUTER_LGAS: frozenset[str] = frozenset({"Badagry", "Epe", "Ibeju-Lekki"})
+
+
+def cell_size_m(lga_name: str) -> int:
+    return OUTER_RESOLUTION_M if lga_name in OUTER_LGAS else GRID_RESOLUTION_M
 
 # ---------------------------------------------------------------------------
 # Susceptibility model (v0 — ported from the existing README formula)
@@ -125,9 +131,8 @@ SUSCEPTIBILITY_WEIGHTS = {
 #
 # ⚠ After changing the scoring formula you MUST regenerate scored_grid.gpkg:
 #     python scripts/03_compute_susceptibility.py --quantile
-# The --quantile flag is required because fixed RISK_CLASS_BREAKS were
-# calibrated to the old formula's score distribution; without it the new
-# hazard_score distribution will be lopsided. Re-run
+# --quantile measures a new scale and new class breaks, and so changes classes
+# everywhere. Without it the fixed scale (SCORE_SCALE_PATH) is used. Re-run
 #     python scripts/validate_historical.py
 # afterwards to confirm accuracy is maintained, then commit the new .gpkg.
 HAZARD_WEIGHTS = {
@@ -146,6 +151,10 @@ HAZARD_WEIGHTS = {
 # it matters, into a fifth of the scale. The limit was checked against two
 # Sentinel-1 flood maps: see SUSCEPTIBILITY_CHECK.md.
 WATER_DISTANCE_LIMIT_M = 2000
+
+# The scoring scale, measured on the original ten LGAs. Keeping it fixed means
+# that adding an area cannot change the class of places already on the map.
+SCORE_SCALE_PATH = PROCESSED_DIR / "score_scale.json"
 
 RISK_CLASS_BREAKS = {
     # Updated for hazard_score (no population) — IMPROVEMENTS.md item 15.
@@ -199,9 +208,7 @@ RAIN_WATCH_MODERATE_72H_MM = 100   # unchanged
 # COASTAL_UPGRADE_LGAS: LGAs that flood when sea level is anomalously high
 #   (tidal surge, storm surge, Niger/Benue coastal backwater).
 #   Covers the VI / Lagos Island shoreline and the Lagos Mainland / Apapa
-#   creek system.  Badagry, Epe, and Ibeju-Lekki are NOT in the grid (see
-#   AOI_LGAS comment) so they are omitted even though they flood in surge
-#   events — addressing them requires extending the grid first.
+#   creek system, and the outer coast: Badagry, Epe and Ibeju-Lekki.
 #
 # OGUN_UPGRADE_LGAS: LGAs on the Ogun river floodplain that flood when
 #   Oyan Dam releases.  The Ogun lower reach crosses Agege/Ifako-Ijaiye
@@ -216,6 +223,9 @@ COASTAL_UPGRADE_LGAS: frozenset[str] = frozenset({
     "Apapa",
     "Amuwo-Odofin",
     "Lagos Mainland",
+    "Badagry",
+    "Epe",
+    "Ibeju-Lekki",
 })
 
 OGUN_UPGRADE_LGAS: frozenset[str] = frozenset({

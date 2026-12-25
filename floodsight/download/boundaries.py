@@ -61,16 +61,22 @@ def download_all_boundaries() -> list[Path]:
 
 
 def filter_pilot_lgas(adm2_path: Path) -> "geopandas.GeoDataFrame":  # noqa: F821
-    """Load ADM2 and filter to the three pilot LGAs. Lazily imports geopandas
-    so this module can be used for download-only without the geo stack."""
+    """Outlines of the covered LGAs, with an lga_name column in FloodSight's own
+    spelling. Raises if any configured LGA is missing from the file."""
     import geopandas as gpd
+    from shapely.geometry import box
 
-    from floodsight.config import AOI_LGAS
+    from floodsight.config import AOI_BBOX, AOI_LGAS
 
     gdf = gpd.read_file(adm2_path)
-    name_col = "shapeName" if "shapeName" in gdf.columns else "shapeName1"
-    mask = gdf[name_col].str.contains("|".join(AOI_LGAS), case=False, na=False)
-    return gdf[mask]
+    names = {source: name for name, source in AOI_LGAS.items()}
+    # The box keeps out namesakes elsewhere in Nigeria: Oyo also has a Surulere.
+    lgas = gdf[gdf["shapeName"].isin(names) & gdf.intersects(box(*AOI_BBOX))].copy()
+    lgas["lga_name"] = lgas["shapeName"].map(names)
+    missing = set(AOI_LGAS) - set(lgas["lga_name"])
+    if missing or lgas["lga_name"].duplicated().any():
+        raise ValueError(f"Boundary file does not match AOI_LGAS. Missing: {sorted(missing)}")
+    return lgas
 
 
 if __name__ == "__main__":

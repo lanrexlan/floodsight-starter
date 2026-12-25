@@ -1,7 +1,7 @@
 """
 Phase 14: Spatial rainfall grid — per-cell observed + forecast rainfall.
 
-Instead of applying a single city-centre forecast to all 24,933 grid cells,
+Instead of applying a single city-centre forecast to every grid cell,
 this module fetches GFS data at a 3×3 grid of points across the Lagos AOI
 and optionally layers IMERG satellite observed rainfall on top.
 
@@ -11,7 +11,7 @@ Architecture
 observed_24h │  GPM IMERG  (0.1°)   │ or│  GFS analysis (0.25°) │  ← fallback
              └──────────────────────┘   └───────────────────────┘
                                 │
-forecast_24/72h   GFS (0.25°, 9-point grid across AOI)
+forecast_24/72h   GFS (0.25°, 14 points across Lagos)
                                 │
                                 ▼
               nearest-neighbour interpolation → each cell centroid
@@ -29,8 +29,8 @@ deterministic, and matches the native Voronoi structure of GFS tiles.
 Caching
 -------
 Each GRID_POINT result is cached independently inside openmeteo.py for
-30 minutes.  All 9 points are fetched in parallel so wall-time on a cold
-cache is ~1 s rather than ~9 s.
+30 minutes.  All points are fetched in parallel so wall-time on a cold
+cache is ~1 s rather than ~14 s.
 """
 
 from __future__ import annotations
@@ -47,13 +47,16 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-# 3×3 strategic points covering the Lagos AOI
+# A 3×3 block over the city, then five points for outer Lagos.
 # (lon 3.00–3.80 E, lat 6.30–6.80 N, spacing ≈ 0.30°)
 # Row order: south → north; column order: west → east.
 GRID_POINTS: list[tuple[float, float]] = [
     (6.35, 3.10), (6.35, 3.40), (6.35, 3.70),   # south: Amuwo-Odofin / Lagos Island / Eti-Osa
     (6.55, 3.10), (6.55, 3.40), (6.55, 3.70),   # middle: Alimosho / Ikeja / Kosofe
     (6.75, 3.10), (6.75, 3.40), (6.75, 3.70),   # north: Ifako-Ijaiye / Agege / Ikorodu
+    (6.45, 2.80),                               # Badagry
+    (6.40, 4.00), (6.40, 4.30),                 # Ibeju-Lekki coast
+    (6.60, 4.00), (6.60, 4.30),                 # Epe
 ]
 
 # Centre point used as the city-level summary for the status card
@@ -66,7 +69,7 @@ _CENTRE_POINT = (6.55, 3.40)
 
 def fetch_rainfall_grid() -> dict[tuple[float, float], dict]:
     """
-    Fetch GFS observed + forecast at all 9 GRID_POINTS in parallel.
+    Fetch GFS observed + forecast at all GRID_POINTS in parallel.
 
     Returns
     -------
