@@ -36,7 +36,11 @@ def main(use_quantile_breaks: bool = False):
     scored = compute_flood_score(grid, use_quantile_breaks=use_quantile_breaks)
 
     out_path = PROCESSED_DIR / "scored_grid.gpkg"
-    scored.to_file(out_path, driver="GPKG")
+    # Replace the file, never add to it. GeoPackage files can hold several
+    # layers and readers open the first one, so writing a differently named
+    # layer into an existing file leaves the OLD scores being served.
+    out_path.unlink(missing_ok=True)
+    scored.to_file(out_path, layer="scored_grid", driver="GPKG")
     log.info("Saved scored grid to %s", out_path)
     log.info(
         "Histogram check — if Low/Very High are nearly empty like the "

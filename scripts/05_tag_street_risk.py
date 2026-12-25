@@ -174,6 +174,7 @@ def main() -> None:
     # ------------------------------------------------------------------
     # 7. Save
     # ------------------------------------------------------------------
+    output_path.unlink(missing_ok=True)  # replace, never add a second layer
     roads.to_file(output_path, driver="GPKG")
     log.info(
         "Saved %d tagged road segments to %s",
