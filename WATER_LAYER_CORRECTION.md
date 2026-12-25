@@ -1,5 +1,9 @@
 # Distance-to-water correction, December 2026
 
+> Later change: a 2 km limit was added and the map rescored. Class breaks and counts below
+> describe the version before that. See `SUSCEPTIBILITY_CHECK.md`, which also tests the
+> northern Ikorodu concern.
+
 `dist_to_water_m` carries 16.67% of `hazard_score`, which sets `risk_class`. It was
 wrong for many of the 24,933 squares. This note records the cause, the fix, what
 changed and what is still open.

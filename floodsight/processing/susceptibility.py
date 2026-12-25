@@ -25,7 +25,12 @@ import logging
 import numpy as np
 import pandas as pd
 
-from floodsight.config import HAZARD_WEIGHTS, RISK_CLASS_BREAKS, SUSCEPTIBILITY_WEIGHTS
+from floodsight.config import (
+    HAZARD_WEIGHTS,
+    RISK_CLASS_BREAKS,
+    SUSCEPTIBILITY_WEIGHTS,
+    WATER_DISTANCE_LIMIT_M,
+)
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger(__name__)
@@ -95,7 +100,7 @@ def compute_flood_score(df: pd.DataFrame, use_quantile_breaks: bool = False) -> 
         "risk_elev": (df["elevation_m"], False),
         "risk_slope": (df["slope_deg"], False),
         "risk_flow": (df["flow_accum"], True),
-        "risk_waterdist": (df["dist_to_water_m"], False),
+        "risk_waterdist": (df["dist_to_water_m"].clip(upper=WATER_DISTANCE_LIMIT_M), False),
         "risk_pop": (df["population_density"], True),
     }
 

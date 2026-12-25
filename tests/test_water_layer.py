@@ -102,3 +102,18 @@ def test_class_breaks_match_the_packaged_grid(grid):
 def test_lga_index_belongs_to_the_packaged_grid():
     index = json.loads((PROCESSED_DIR / "lga_index.json").read_text(encoding="utf-8"))
     assert index["source_sha256"] == hashlib.sha256(GRID.read_bytes()).hexdigest()
+
+
+def test_distance_beyond_the_limit_does_not_change_the_score():
+    """One remote square must not squeeze the scale for everyone else."""
+    import pandas as pd
+    from floodsight.config import WATER_DISTANCE_LIMIT_M
+    from floodsight.processing.susceptibility import compute_flood_score
+
+    def water_risk(farthest):
+        frame = pd.DataFrame({"dist_to_water_m": [0, 500, WATER_DISTANCE_LIMIT_M, farthest], "elevation_m": [1, 2, 3, 4],
+                              "slope_deg": [1, 2, 3, 4], "flow_accum": [1, 2, 3, 4], "landcover_class": [50] * 4,
+                              "population_density": [1, 2, 3, 4]})
+        return compute_flood_score(frame).risk_waterdist.tolist()
+
+    assert water_risk(2_500) == water_risk(10_000) == [1.0, 0.75, 0.0, 0.0]

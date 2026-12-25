@@ -202,7 +202,8 @@ honest post-fix metrics and this document as the work queue.
     a column for exposure statistics. `scored_grid.gpkg` regenerated with
     `--quantile` breaks on `hazard_score` (Q25=0.578, Q50=0.640, Q75=0.701).
     **Superseded December 2026:** the distance-to-water input was wrong. The
-    corrected quartiles are 0.562, 0.638 and 0.705; see `WATER_LAYER_CORRECTION.md`.
+    current quartiles are 0.471, 0.583 and 0.672; see `WATER_LAYER_CORRECTION.md`
+    and `SUSCEPTIBILITY_CHECK.md`.
     Re-run `python scripts/validate_historical.py --cached` to display the
     last saved results without re-fetching (network-safe). Re-run without
     `--cached` on a stable connection to refresh.
