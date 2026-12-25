@@ -140,20 +140,28 @@ HAZARD_WEIGHTS = {
     # directly for exposure_score or dispatch prioritisation.
 }
 
+# Beyond this distance, being further from water no longer lowers the score.
+# Scores are scaled between the nearest and farthest square, so without a limit
+# one remote corner (10.3 km) squeezed the difference between 0 and 2 km, where
+# it matters, into a fifth of the scale. The limit was checked against two
+# Sentinel-1 flood maps: see SUSCEPTIBILITY_CHECK.md.
+WATER_DISTANCE_LIMIT_M = 2000
+
 RISK_CLASS_BREAKS = {
     # Updated for hazard_score (no population) — IMPROVEMENTS.md item 15.
     # Quartiles of Lagos hazard_score distribution (24,933 cells), recalculated
-    # December 2026 after the distance-to-water layer was corrected:
-    #   Q25=0.562 | Q50=0.638 | Q75=0.705  range 0.275–0.991
-    # (July 2026 values, from the faulty layer: 0.578 | 0.640 | 0.701)
+    # December 2026 after WATER_DISTANCE_LIMIT_M was added:
+    #   Q25=0.471 | Q50=0.583 | Q75=0.672  range 0.201–0.991
+    # Earlier: 0.562 | 0.638 | 0.705 (water layer corrected, no limit)
+    #          0.578 | 0.640 | 0.701 (July 2026, faulty water layer)
     # dashboard/index.html shows these numbers in its legend — keep in step.
     # Each band holds ~25% of cells (use --quantile flag when regenerating).
     # Population was excluded because it inflated risk_class in dense-but-dry
     # areas, causing false Watch alerts at just 25 mm rain.
-    "Low":       (0.00, 0.562),
-    "Moderate":  (0.562, 0.638),
-    "High":      (0.638, 0.705),
-    "Very High": (0.705, 1.01),
+    "Low":       (0.00, 0.471),
+    "Moderate":  (0.471, 0.583),
+    "High":      (0.583, 0.672),
+    "Very High": (0.672, 1.01),
 }
 
 # ---------------------------------------------------------------------------
