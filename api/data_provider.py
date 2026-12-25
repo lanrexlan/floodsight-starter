@@ -96,6 +96,10 @@ def _tag_lga_names(gdf: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
     file isn't present (e.g. fresh checkout before scripts/01 has been run).
     Called once inside get_grid() so the result is cached with the grid.
     """
+    # Grids built since December 2026 carry the name of the LGA each piece was cut from.
+    if "lga_name" in gdf.columns and gdf["lga_name"].notna().all():
+        return gdf
+
     from floodsight.config import RAW_DIR
 
     boundaries_path = RAW_DIR / "boundaries" / "NGA_ADM2.geojson"
@@ -117,19 +121,9 @@ def _tag_lga_names(gdf: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
         log.info("Boundary file not found — LGA names not tagged (run scripts/01 first)")
         return gdf
     try:
-        boundaries = gpd.read_file(boundaries_path)
-        name_col = next(
-            (c for c in ("shapeName", "shapeName1", "NAME_2") if c in boundaries.columns),
-            None,
-        )
-        if name_col is None:
-            log.warning("No recognised name column in boundary file — skipping LGA tagging")
-            return gdf
+        from floodsight.download.boundaries import filter_pilot_lgas
 
-        from floodsight.config import AOI_LGAS
-
-        mask = boundaries[name_col].str.contains("|".join(AOI_LGAS), case=False, na=False)
-        boundaries = boundaries[mask][[name_col, "geometry"]]
+        boundaries = filter_pilot_lgas(boundaries_path)[["lga_name", "geometry"]]
 
         gdf_wgs84 = gdf.to_crs(WGS84)
         joined = gpd.sjoin(gdf_wgs84, boundaries, how="left", predicate="intersects")
@@ -137,7 +131,7 @@ def _tag_lga_names(gdf: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
         joined = joined[~joined.index.duplicated(keep="first")]
 
         gdf = gdf.copy()
-        gdf["lga_name"] = joined[name_col].values
+        gdf["lga_name"] = joined["lga_name"].values
         log.info(
             "Tagged %d/%d cells with LGA names",
             gdf["lga_name"].notna().sum(), len(gdf),

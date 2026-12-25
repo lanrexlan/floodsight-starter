@@ -38,7 +38,7 @@ The codebase has five main layers:
 | Phase | Status | Description |
 |---|---|---|
 | 0-5 | Done | Susceptibility, HAND depth, pipeline, dashboard, first real labels |
-| 13 | Done | City-wide expansion: 15 LGAs, 200 m grid |
+| 13 | Done | City-wide expansion: 200 m grid; 10 LGAs in fact, 17 since December 2026 (`COVERAGE.md`) |
 | 14 | Done | Spatial rainfall (GFS 9-point + IMERG observed) |
 | 16 | Done | Resident SMS subscriptions (Supabase + Africa's Talking) |
 | 17-18 | Done | SWMM drainage models (Kosofe, Alimosho, Eti-Osa), NDPR consent |

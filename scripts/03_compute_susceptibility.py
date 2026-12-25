@@ -5,11 +5,13 @@ result as data/processed/scored_grid.gpkg — what api/data_provider.py
 serves to the dashboard.
 
 Usage:
-    python scripts/03_compute_susceptibility.py
+    python scripts/03_compute_susceptibility.py              # fixed scale: existing areas keep their class
+    python scripts/03_compute_susceptibility.py --quantile   # measure a new scale: classes change everywhere
 """
 
 from __future__ import annotations
 
+import json
 import logging
 import sys
 from pathlib import Path
@@ -23,8 +25,8 @@ log = logging.getLogger(__name__)
 def main(use_quantile_breaks: bool = False):
     import geopandas as gpd
 
-    from floodsight.config import PROCESSED_DIR
-    from floodsight.processing.susceptibility import compute_flood_score
+    from floodsight.config import PROCESSED_DIR, SCORE_SCALE_PATH
+    from floodsight.processing.susceptibility import compute_flood_score, load_scale, measure_scale
 
     in_path = PROCESSED_DIR / "feature_grid.gpkg"
     if not in_path.exists():
@@ -33,7 +35,13 @@ def main(use_quantile_breaks: bool = False):
         )
 
     grid = gpd.read_file(in_path)
-    scored = compute_flood_score(grid, use_quantile_breaks=use_quantile_breaks)
+    scale = None if use_quantile_breaks else load_scale(SCORE_SCALE_PATH)
+    scored = compute_flood_score(grid, use_quantile_breaks=use_quantile_breaks, scale=scale)
+    if use_quantile_breaks:
+        scale = measure_scale(scored, scored["hazard_score"])
+        SCORE_SCALE_PATH.write_text(json.dumps(scale, indent=2) + "\n", encoding="utf-8")
+        log.info("New scoring scale saved. Update RISK_CLASS_BREAKS and the dashboard legend to %s",
+                 [round(edge, 3) for edge in scale["class_edges"]])
 
     out_path = PROCESSED_DIR / "scored_grid.gpkg"
     # Replace the file, never add to it. GeoPackage files can hold several
@@ -55,10 +63,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--quantile", action="store_true",
-        help="Classify risk by quartile of this AOI's own score distribution "
-             "instead of fixed 0.25/0.50/0.75 breakpoints. Use this if the "
-             "default run gives a lopsided distribution (e.g. almost "
-             "everything 'High').",
+        help="Measure a new scoring scale and set classes by quartile. This "
+             "changes classes everywhere, so do not use it to add an area.",
     )
     args = parser.parse_args()
     main(use_quantile_breaks=args.quantile)

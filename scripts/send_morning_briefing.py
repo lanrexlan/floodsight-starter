@@ -48,7 +48,7 @@ log = logging.getLogger(__name__)
 
 DEFAULT_API = "https://floodsight-starter.onrender.com"
 
-# Phase 13: city-wide coverage — 15 LGAs.
+# City-wide coverage: 17 LGAs (COVERAGE.md).
 # Area labels used in the SMS depending on where alerts are concentrated.
 HIGH_DENSITY_AREAS  = "Alimosho, Kosofe, Mushin, Oshodi-Isolo"  # mainland core
 COASTAL_AREAS       = "Eti-Osa, Lagos Island, Amuwo-Odofin, Ojo"  # coastal/island

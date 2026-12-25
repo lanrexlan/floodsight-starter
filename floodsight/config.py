@@ -44,45 +44,41 @@ for _d in (RAW_DIR, PROCESSED_DIR, MODELS_DIR):
     _d.mkdir(parents=True, exist_ok=True)
 
 # ---------------------------------------------------------------------------
-# Area of interest — Phase 13: city-wide Lagos (15 flood-prone LGAs)
-# Bounding box in WGS84 (lon_min, lat_min, lon_max, lat_max).
+# Area of interest.
 #
-# Expanded from the original 3-LGA pilot (Eti-Osa, Lagos Island, Kosofe)
-# to 15 of Lagos State's 20 LGAs — all the high-density, regularly-flooded
-# urban districts.  Excluded 5 (Apapa, Badagry, Epe, Ibeju-Lekki, Shomolu):
-# Badagry, Epe, and Ibeju-Lekki are largely rural / coastal with fewer
-# documented flood events; Apapa is predominantly industrial port area;
-# Shomolu is very small and partly captured by neighbouring LGA data.
+# AOI_LGAS maps the name used everywhere in FloodSight to the exact spelling in
+# the boundary file (geoBoundaries ADM2). Names are matched exactly and a missing
+# one is an error. Until December 2026 they were matched loosely, and five LGAs
+# whose spelling differs ("Eti-Osa" / "Eti Osa") were dropped without a word: the
+# map covered 10 LGAs while the documentation said 15.
 #
-# Resolution changed from 30 m → 200 m to keep the total cell count
-# comparable to the old 3-LGA/30m grid (~54 k cells):
-#   15 LGAs × Lagos land area share × (30/200)²  ≈  56 k cells
-# This holds Render 512 MB memory within safe bounds while delivering
-# neighbourhood-scale (200 m × 200 m = ~4 ha / ~2 city blocks) resolution.
+# Badagry, Epe and Ibeju-Lekki reach beyond the elevation tile in use (3 to 4
+# degrees east), so they need more source data first. See COVERAGE.md.
 #
-# The bounding box is generous — the grid is clipped to the actual GADM
-# LGA polygons so cells over the ocean/lagoon are dropped automatically.
+# The bounding box is generous. The grid is clipped to the LGA outlines.
 # ---------------------------------------------------------------------------
 
 AOI_BBOX = (3.00, 6.30, 3.80, 6.80)  # lon_min, lat_min, lon_max, lat_max
 AOI_NAME = "lagos_city"
-AOI_LGAS = [
-    "Agege",
-    "Ajeromi-Ifelodun",
-    "Alimosho",
-    "Amuwo-Odofin",
-    "Eti-Osa",
-    "Ifako-Ijaiye",
-    "Ikeja",
-    "Ikorodu",
-    "Kosofe",
-    "Lagos Island",
-    "Lagos Mainland",
-    "Mushin",
-    "Ojo",
-    "Oshodi-Isolo",
-    "Surulere",
-]
+AOI_LGAS: dict[str, str] = {
+    "Agege": "Agege",
+    "Ajeromi-Ifelodun": "Ajeromi/Ifelodun",
+    "Alimosho": "Alimosho",
+    "Amuwo-Odofin": "Amuwo Odofin",
+    "Apapa": "Apapa",
+    "Eti-Osa": "Eti Osa",
+    "Ifako-Ijaiye": "Ifako/Ijaye",
+    "Ikeja": "Ikeja",
+    "Ikorodu": "Ikorodu",
+    "Kosofe": "Kosofe",
+    "Lagos Island": "Lagos Island",
+    "Lagos Mainland": "Lagos Mainland",
+    "Mushin": "Mushin",
+    "Ojo": "Ojo",
+    "Oshodi-Isolo": "Oshodi/Isolo",
+    "Shomolu": "Shomolu",
+    "Surulere": "Surulere",
+}
 AOI_COUNTRY_ISO3 = "NGA"
 
 # Working CRS for all raster/vector processing (UTM 31N — correct zone for
@@ -125,9 +121,8 @@ SUSCEPTIBILITY_WEIGHTS = {
 #
 # ⚠ After changing the scoring formula you MUST regenerate scored_grid.gpkg:
 #     python scripts/03_compute_susceptibility.py --quantile
-# The --quantile flag is required because fixed RISK_CLASS_BREAKS were
-# calibrated to the old formula's score distribution; without it the new
-# hazard_score distribution will be lopsided. Re-run
+# --quantile measures a new scale and new class breaks, and so changes classes
+# everywhere. Without it the fixed scale (SCORE_SCALE_PATH) is used. Re-run
 #     python scripts/validate_historical.py
 # afterwards to confirm accuracy is maintained, then commit the new .gpkg.
 HAZARD_WEIGHTS = {
@@ -146,6 +141,10 @@ HAZARD_WEIGHTS = {
 # it matters, into a fifth of the scale. The limit was checked against two
 # Sentinel-1 flood maps: see SUSCEPTIBILITY_CHECK.md.
 WATER_DISTANCE_LIMIT_M = 2000
+
+# The scoring scale, measured on the original ten LGAs. Keeping it fixed means
+# that adding an area cannot change the class of places already on the map.
+SCORE_SCALE_PATH = PROCESSED_DIR / "score_scale.json"
 
 RISK_CLASS_BREAKS = {
     # Updated for hazard_score (no population) — IMPROVEMENTS.md item 15.
@@ -215,9 +214,8 @@ RAIN_SAT_WATCH_MULTIPLIER  =  0.60 # lower Watch thresholds 40 % when saturated 
 # COASTAL_UPGRADE_LGAS: LGAs that flood when sea level is anomalously high
 #   (tidal surge, storm surge, Niger/Benue coastal backwater).
 #   Covers the VI / Lagos Island shoreline and the Lagos Mainland / Apapa
-#   creek system.  Badagry, Epe, and Ibeju-Lekki are NOT in the grid (see
-#   AOI_LGAS comment) so they are omitted even though they flood in surge
-#   events — addressing them requires extending the grid first.
+#   creek system.  Badagry, Epe, and Ibeju-Lekki are not in the grid yet, so
+#   add them here when they are (COVERAGE.md).
 #
 # OGUN_UPGRADE_LGAS: LGAs on the Ogun river floodplain that flood when
 #   Oyan Dam releases.  The Ogun lower reach crosses Agege/Ifako-Ijaiye

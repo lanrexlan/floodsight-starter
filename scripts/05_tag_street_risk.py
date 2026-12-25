@@ -56,6 +56,9 @@ ARTERIAL_TYPES = {
 # Road types kept only when risk is High or Very High
 RESIDENTIAL_TYPES = {"residential", "unclassified", "road", "living_street"}
 
+# Half the diagonal of a 200 m square: further than this, the road is off the grid.
+MAX_DISTANCE_M = 142
+
 # Columns to keep in the output (everything else is dropped)
 KEEP_COLS = {"name", "highway", "risk_class", "flood_score", "geometry"}
 
@@ -132,9 +135,15 @@ def main() -> None:
     tree = cKDTree(grid_xy)
 
     log.info("Querying nearest grid cell for each road segment …")
-    _, nearest_idx = tree.query(road_xy, k=1)
+    distance, nearest_idx = tree.query(road_xy, k=1)
 
-    roads = roads.copy()
+    # The road file is wider than the grid. Without this limit a road takes the
+    # class of the nearest square however far away: until December 2026 three in
+    # four streets on the map lay outside it, some in Ogun State.
+    inside = distance <= MAX_DISTANCE_M
+    log.info("  %d of %d segments lie on the grid", inside.sum(), len(roads))
+    roads = roads[inside].copy()
+    nearest_idx = nearest_idx[inside]
     roads["risk_class"]  = grid["risk_class"].iloc[nearest_idx].values
     roads["flood_score"] = grid["flood_score"].iloc[nearest_idx].values
 

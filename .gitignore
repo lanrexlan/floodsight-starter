@@ -17,6 +17,7 @@ data/processed/**
 # pipeline from scratch.
 !data/processed/scored_grid.gpkg
 !data/processed/lga_index.json
+!data/processed/score_scale.json
 # Exception: street-level risk layer — served by /risk/streets
 !data/processed/streets_risk.gpkg
 # Exception: real labeled training dataset — hard to regenerate (requires

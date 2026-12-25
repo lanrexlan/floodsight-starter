@@ -88,7 +88,7 @@ def get_grid_alerts(
           "alert_counts":  {"Warning": 1234, "Watch": 5678, "No Alert": 46163},
           "highest_alert": "Warning",
           "lga_alerts":    {"Kosofe": 980, "Alimosho": 710, ...},
-          "total_cells":   24933,
+          "total_cells":   36655,
           "spatial_mode":  "imerg+gfs" | "gfs_9point",
           "forecast": { ...city-centre summary for the status card... }
         }

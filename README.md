@@ -21,7 +21,7 @@ Configure private settings from `.env.example` as needed. Do not overwrite an ex
 
 ## What the supplied data supports
 
-The scored grid contains 24,933 cells across 15 pilot LGAs. Road colours inherit area susceptibility; they are not independently validated road inundation predictions. Local search selects LGA centres, not addresses. GPS and map point queries use mapped-cell coverage checks.
+The scored grid contains 36,655 cells across 17 of the 20 Lagos LGAs (`COVERAGE.md`). Road colours inherit area susceptibility; they are not independently validated road inundation predictions. Local search selects LGA centres, not addresses. GPS and map point queries use mapped-cell coverage checks.
 
 The current training CSV has 2,536 rows: 616 SAR/FwDET-labelled rows across two events, plus 1,920 synthetic rows. These remote-sensing-derived labels are not the same as calibrated field depth measurements. Historical model artifacts have their own saved provenance, exposed by `/depth/model_info`; do not confuse that with the current CSV composition.
 
