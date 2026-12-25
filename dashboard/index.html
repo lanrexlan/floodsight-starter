@@ -103,6 +103,25 @@
           <span id="result-score" class="result-value mono">—</span>
         </div>
       </div>
+      <div id="report-box" class="report-box" role="group" aria-labelledby="report-question" hidden>
+        <p id="report-question" class="report-question">Is this place flooded now?</p>
+        <p class="hint">Only report what you can see yourself.</p>
+        <div id="report-answers" class="lga-row">
+          <button id="report-flooded" type="button" class="lga-btn">Report flooding</button>
+          <button id="report-dry" type="button" class="lga-btn">Report no flooding</button>
+        </div>
+        <div id="report-depths" hidden>
+          <p class="hint">How deep is the water?</p>
+          <div class="lga-row">
+            <button id="report-ankle" type="button" class="lga-btn">Ankle</button>
+            <button id="report-knee" type="button" class="lga-btn">Knee</button>
+            <button id="report-waist" type="button" class="lga-btn">Waist or deeper</button>
+            <button id="report-unsure" type="button" class="lga-btn">Not sure</button>
+          </div>
+        </div>
+        <p id="report-status" class="hint" role="status"></p>
+        <p class="hint">Reports help us check our alerts. Nobody is sent to help. In danger, call 112. We store the 200 m map square, not your name or number.</p>
+      </div>
     </section>
 
     <!-- Legend -->

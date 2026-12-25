@@ -197,3 +197,33 @@ test('changing operator access clears already rendered private reports',()=>{
   assert.equal(cleared,true); assert.equal(destroyed,true); assert.equal(h.run('casesChart'),null);
   assert.doesNotMatch(h.el('chew-activity').textContent,/Old private/);
 });
+
+function reporting() {
+  const h=dashboard(); h.c.crypto=require('node:crypto').webcrypto; h.run('_reportsEnabled=true'); return h;
+}
+test('flood question stays hidden until reports are switched on',()=>{
+  const h=dashboard(); h.el('report-box').hidden=true; h.c.showReportBox(6.5,3.3);
+  assert.equal(h.el('report-box').hidden,true);
+  h.run('_reportsEnabled=true'); h.c.showReportBox(6.5,3.3); assert.equal(h.el('report-box').hidden,false);
+});
+test('flood report asks depth, sends once and thanks only when saved',async()=>{
+  const h=reporting(), calls=[]; let answer; h.c.showReportBox(6.5,3.3);
+  h.el('report-flooded').click(); assert.equal(h.el('report-depths').hidden,false);
+  h.c.fetch=(url,o)=>{ calls.push([url,JSON.parse(o.body)]); return new Promise(r=>answer=r); };
+  const first=h.c.sendReport(true,'knee'); await h.c.sendReport(true,'knee'); assert.equal(calls.length,1);
+  assert.match(calls[0][0],/\/reports$/); assert.deepEqual([calls[0][1].flooded,calls[0][1].depth],[true,'knee']);
+  assert.match(calls[0][1].browser_code,/^[0-9a-f]{32}$/);
+  answer(response({status:'stored'},201)); await first; assert.match(h.el('report-status').textContent,/saved/);
+  assert.equal(h.el('report-answers').hidden,true);
+});
+test('failed flood report can be tried again',async()=>{
+  const h=reporting(); h.c.showReportBox(6.5,3.3); h.c.fetch=async()=>response({},503);
+  await h.c.sendReport(false,null); assert.match(h.el('report-status').textContent,/could not save/);
+  assert.equal(h.el('report-answers').hidden,false);
+});
+test('a late answer is not shown against a different place',async()=>{
+  const h=reporting(); let answer; h.c.showReportBox(6.5,3.3); h.c.fetch=()=>new Promise(r=>answer=r);
+  const sending=h.c.sendReport(false,null); h.c.showReportBox(6.6,3.4);
+  answer(response({status:'stored'},201)); await sending;
+  assert.equal(h.el('report-status').textContent,''); assert.equal(h.el('report-answers').hidden,false);
+});

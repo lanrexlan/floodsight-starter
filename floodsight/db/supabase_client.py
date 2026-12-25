@@ -81,7 +81,11 @@ def claim_alert(subscriber_id: str, event_date: str, level: str) -> bool:
 def erase_subscriber(phone: str) -> None:
     client = _get_client()
     client.table("pending_subscriptions").delete().eq("phone", phone).execute()
-    client.table("verifications").delete().eq("reporter", phone).execute()
+    # SMS reports were filed as "sms:<phone>", so both forms must go.
+    client.table("verifications").delete().in_("reporter", [phone, f"sms:{phone}"]).execute()
+    from floodsight import reports
+    if reports.enabled():
+        client.table("flood_reports").delete().eq("reporter_key", reports.reporter_key("sms", phone)).execute()
     # Subscriber-linked message logs and reservations cascade.
     client.table("subscribers").delete().eq("phone", phone).execute()
 
@@ -473,6 +477,39 @@ def get_verifications(limit: int = 5000) -> list[dict[str, Any]]:
         .execute()
     )
     return result.data or []
+
+
+def add_flood_report(row: dict[str, Any]) -> str:
+    """Store one resident report through the database's own limit check."""
+    return str(_get_client().rpc("add_flood_report", row).execute().data)
+
+
+def _all_rows(query, page: int = 1000) -> list[dict[str, Any]]:
+    """Read past Supabase's 1,000-row response limit."""
+    rows: list[dict[str, Any]] = []
+    while True:
+        batch = query().range(len(rows), len(rows) + page - 1).execute().data or []
+        rows += batch
+        if len(batch) < page:
+            return rows
+
+
+def get_flood_reports(since: str) -> list[dict[str, Any]]:
+    """Resident reports from a date (YYYY-MM-DD) onwards, newest first."""
+    client = _get_client()
+    return _all_rows(lambda: client.table("flood_reports").select("*")
+                     .gte("event_date", since).order("id", desc=True))
+
+
+def get_dispatch_for_cells(since: str, cell_ids: list[str]) -> list[dict[str, Any]]:
+    """Dispatched Watch/Warning records for the given cells only."""
+    client = _get_client()
+    rows: list[dict[str, Any]] = []
+    for i in range(0, len(cell_ids), 100):
+        chunk = cell_ids[i : i + 100]
+        rows += _all_rows(lambda: client.table("dispatch_cells").select("event_date, cell_id, alert_level")
+                          .gte("event_date", since).in_("cell_id", chunk).order("id"))
+    return rows
 
 
 def log_dispatch_cells(event_date: str, cells: list[dict[str, Any]]) -> int:

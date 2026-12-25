@@ -42,6 +42,7 @@ No Alert means no configured threshold exceeded; it does not guarantee that floo
 - `/risk/streets?bbox=west,south,east,north`: small street viewport windows.
 - `/forecast/rainfall`, `/forecast/alerts`, `/forecast/summary`: weather and threshold advisories.
 - `/subscribe`, `/subscribe/confirm`: explicit consent and production phone verification.
+- `/reports`: resident flood reports (public to send, operator sign-in to read).
 - `/verify`, `/depth/predictions_log`, private health views, and operator actions: authenticated access.
 - `/health`: process liveness. `/ready`: configured production services/schema.
 - `/product-status`: coverage, stage, scoring bands and alert thresholds.

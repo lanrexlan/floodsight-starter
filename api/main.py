@@ -31,8 +31,9 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.middleware.gzip import GZipMiddleware
 from api.security import RequestProtection, SITE_ORIGINS
+from floodsight import reports as flood_reports
 
-from api.routers import alerts, depth, dispatch, forecast, health, incoming, risk, subscribe, validate, verify
+from api.routers import alerts, depth, dispatch, forecast, health, incoming, reports, risk, subscribe, validate, verify
 
 log = logging.getLogger(__name__)
 
@@ -102,6 +103,7 @@ app.include_router(risk.router)
 app.include_router(depth.router)
 app.include_router(alerts.router)
 app.include_router(verify.router)
+app.include_router(reports.router)
 app.include_router(forecast.router)
 app.include_router(validate.router)
 app.include_router(subscribe.router)
@@ -128,6 +130,7 @@ def product_status():
             "grid_resolution_m": GRID_RESOLUTION_M, "risk_breaks": RISK_CLASS_BREAKS,
             "depth_model": "experimental", "official_emergency_service": False,
             "experimental_depth_enabled": experimental_depth_enabled(),
+            "flood_reports_enabled": flood_reports.enabled(),
             "alert_thresholds": {"WARNING_24H": config.RAIN_WARNING_24H_MM,
                 "WARNING_72H": config.RAIN_WARNING_72H_MM,
                 "WATCH_HIGH_24H": config.RAIN_WATCH_HIGH_24H_MM,

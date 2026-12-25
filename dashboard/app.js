@@ -246,6 +246,7 @@ async function syncProductConfig() {
   const depthButton = document.getElementById('ml-depth-toggle');
   if (depthButton) depthButton.hidden = !config.experimental_depth_enabled;
   document.getElementById('depth-description').parentElement.hidden = !config.experimental_depth_enabled;
+  _reportsEnabled = config.flood_reports_enabled === true;
   _configReady = true;
   document.getElementById('rain24').disabled = false;
   document.getElementById('rain72').disabled = false;
@@ -467,8 +468,84 @@ async function reverseGeocode(lat, lon) {
 // Query point — risk + alert for clicked/searched location
 // ---------------------------------------------------------------------------
 let _pointRequest = 0;
+
+// ---------------------------------------------------------------------------
+// Flood reports: "is this place flooded now?" for the location just checked
+// ---------------------------------------------------------------------------
+let _reportsEnabled = false;
+let _reportPlace = null;
+let _reportSending = false;
+let _browserCode = "";
+
+function browserCode() {
+  // Random, and used only so that one person is counted once.
+  if (_browserCode) return _browserCode;
+  try { _browserCode = localStorage.getItem("floodsight-report-code") || ""; } catch { /* storage blocked */ }
+  if (!_browserCode) {
+    _browserCode = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
+    try { localStorage.setItem("floodsight-report-code", _browserCode); } catch { /* this visit only */ }
+  }
+  return _browserCode;
+}
+
+function hideReportBox() {
+  _reportPlace = null;
+  document.getElementById("report-box").hidden = true;
+}
+
+function showReportBox(lat, lon) {
+  if (!_reportsEnabled) return;
+  _reportPlace = { lat, lon };
+  document.getElementById("report-box").hidden = false;
+  document.getElementById("report-answers").hidden = false;
+  document.getElementById("report-depths").hidden = true;
+  document.getElementById("report-status").textContent = "";
+}
+
+async function sendReport(flooded, depth) {
+  if (!_reportPlace || _reportSending) return;
+  const place = _reportPlace;
+  const status = document.getElementById("report-status");
+  _reportSending = true;
+  status.textContent = "Sending your report…";
+  let message;
+  let saved = false;
+  try {
+    const response = await fetch(`${API_BASE_URL}/reports`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...place, flooded, depth, browser_code: browserCode() }),
+    });
+    saved = response.ok;
+    message = saved ? "Thank you. Your report is saved."
+      : response.status === 429 ? "You have reached today's limit of 6 reports. Thank you."
+      : "We could not save your report. Please try again.";
+  } catch {
+    message = "We could not reach FloodSight. Check your connection and try again.";
+  } finally {
+    _reportSending = false;
+  }
+  if (_reportPlace !== place) return; // they have moved on to another place
+  status.textContent = message;
+  if (saved) {
+    document.getElementById("report-answers").hidden = true;
+    document.getElementById("report-depths").hidden = true;
+  }
+}
+
+document.getElementById("report-dry").addEventListener("click", () => sendReport(false, null));
+document.getElementById("report-flooded").addEventListener("click", () => {
+  document.getElementById("report-answers").hidden = true;
+  document.getElementById("report-depths").hidden = false;
+  document.getElementById("report-ankle").focus();
+});
+for (const [id, depth] of [["ankle", "ankle"], ["knee", "knee"], ["waist", "waist"], ["unsure", null]]) {
+  document.getElementById(`report-${id}`).addEventListener("click", () => sendReport(true, depth));
+}
+
 function invalidatePointResult() {
   _pointRequest++;
+  hideReportBox();
   document.getElementById("result-panel").hidden = true;
   document.getElementById("result-panel").setAttribute("aria-busy", "false");
   document.getElementById("alert-nudge").hidden = true;
@@ -480,6 +557,7 @@ async function queryPoint(lat, lon, locationName) {
   const panel = document.getElementById("result-panel");
   panel.hidden = false;
   panel.setAttribute("aria-busy", "true");
+  hideReportBox();
   document.getElementById("result-location").textContent = "Checking selected location…";
   document.getElementById("alert-nudge").hidden = true;
   for (const id of ["result-risk", "result-alert", "result-elev", "result-score"]) document.getElementById(id).textContent = "—";
@@ -526,6 +604,8 @@ async function queryPoint(lat, lon, locationName) {
     } else {
       nudge.hidden = true;
     }
+
+    showReportBox(lat, lon);
 
     // A point scenario must not overwrite the city-wide forecast beacon.
 

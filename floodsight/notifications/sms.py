@@ -31,6 +31,7 @@ Message guidelines (enforced by _build_message, tested in tests/)
 from __future__ import annotations
 
 import logging
+import os
 
 log = logging.getLogger(__name__)
 
@@ -80,6 +81,11 @@ def _build_message(alert_level: str, area_name: str | None) -> str:
     elif alert_level == "All Clear":
         head   = f"FloodSight: All clear threshold status for {area}."
         detail = " Flooding can still occur. Avoid flooded roads."
+        # Ask once, when the alert is over and both answers are known. Only when
+        # the sending number can receive replies.
+        if os.getenv("SMS_REPLIES_ENABLED", "false").strip().lower() == "true":
+            head   = f"FloodSight: Alert over for {area}."
+            detail = " Did it flood near you? Reply FLOOD or DRY. Avoid flooded roads."
     else:  # Watch
         head   = f"FloodSight: Flood Watch for {area}."
         detail = " Heavy rain expected - avoid flood-prone streets."
