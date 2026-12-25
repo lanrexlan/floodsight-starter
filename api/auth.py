@@ -1,13 +1,17 @@
 """
 Shared bearer-token auth for protected endpoints.
 
-Two secrets, both plain environment variables set in Render:
+Three secrets, all plain environment variables set in Render:
 
     DISPATCH_SECRET — operator/cron actions (dispatch, unsubscribe,
                       log access). Required for those endpoints to work.
     VERIFY_SECRET   — field-partner verification submissions. Falls back
                       to DISPATCH_SECRET when unset, so a small pilot can
                       run with a single shared secret.
+
+    OPERATOR_SECRET — read-only sign-in for the website's operator page.
+                      Never falls back to DISPATCH_SECRET, so the password
+                      people type in a browser cannot send alerts.
 
 Comparison uses hmac.compare_digest (constant-time) — a plain != leaks
 timing information about how much of the token matched.
@@ -48,6 +52,16 @@ def require_dispatch_secret(request: Request, credentials=Security(bearer_scheme
 def require_verify_secret(request: Request, credentials=Security(bearer_scheme)) -> None:
     """Field-partner endpoints: verification intake."""
     _require_bearer(request, ("VERIFY_SECRET", "DISPATCH_SECRET"))
+
+
+def require_operator_secret(request: Request, credentials=Security(bearer_scheme)) -> None:
+    """Operator page: subscriber totals and dispatch history (read only)."""
+    if len(os.getenv("OPERATOR_SECRET", "").strip()) < 16:
+        raise HTTPException(
+            status_code=503,
+            detail="Operator sign-in is not set up. OPERATOR_SECRET needs at least 16 characters.",
+        )
+    _require_bearer(request, ("OPERATOR_SECRET",))
 
 
 def has_dispatch_secret(request: Request) -> bool:

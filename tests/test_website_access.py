@@ -41,3 +41,30 @@ def test_track_record_needs_no_network(client, monkeypatch):
     assert {e["id"] for e in body["events"]} == {e["id"] for e in validate.FLOOD_EVENTS}
     # Matches the live service on 25 December 2026.
     assert (body["summary"]["total_events"], body["summary"]["correct"], body["summary"]["detected"]) == (18, 3, 14)
+
+
+@pytest.mark.parametrize("path", ["/subscribers/stats", "/alerts/history"])
+def test_operator_figures_need_the_operator_secret(client, monkeypatch, path):
+    reads = []
+    for name in ("get_subscriber_stats", "get_alert_history"):
+        monkeypatch.setattr(f"api.routers.subscribe.{name}", lambda **kw: reads.append(1) or {"ok": True})
+    monkeypatch.setenv("DISPATCH_SECRET", "dispatch-secret-value")
+
+    def status(token=None):
+        return client.get(path, headers={"Authorization": f"Bearer {token}"} if token else {}).status_code
+
+    monkeypatch.delenv("OPERATOR_SECRET", raising=False)
+    assert status("dispatch-secret-value") == 503
+    monkeypatch.setenv("OPERATOR_SECRET", "short")
+    assert status("short") == 503
+    monkeypatch.setenv("OPERATOR_SECRET", "a-long-operator-secret")
+    assert [status(), status("wrong"), status("dispatch-secret-value")] == [401, 401, 401]
+    assert not reads
+    assert status("a-long-operator-secret") == 200
+
+
+def test_operator_secret_cannot_send_alerts(client, monkeypatch):
+    monkeypatch.setenv("DISPATCH_SECRET", "dispatch-secret-value")
+    monkeypatch.setenv("OPERATOR_SECRET", "a-long-operator-secret")
+    result = client.post("/alerts/dispatch", headers={"Authorization": "Bearer a-long-operator-secret"})
+    assert result.status_code == 401

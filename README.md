@@ -48,7 +48,7 @@ No Alert means no configured threshold exceeded; it does not guarantee that floo
 - `/places/search`, `/places/reverse`: local area search/labels.
 - `/privacy.html`: subscriber privacy information.
 
-Supabase persists subscriptions, reports, predictions and delivery records. Production never accepts a local verification file as durable storage. Apply the numbered SQL migrations, configure retention, and test recovery before resident enrolment. `DISPATCH_SECRET` is operator access; `VERIFY_SECRET` is field-partner access (falls back to operator access).
+Supabase persists subscriptions, reports, predictions and delivery records. Production never accepts a local verification file as durable storage. Apply the numbered SQL migrations, configure retention, and test recovery before resident enrolment. `DISPATCH_SECRET` is operator access; `VERIFY_SECRET` is field-partner access (falls back to operator access). `OPERATOR_SECRET` signs people in to the read-only operator page on the lab website.
 
 ## Verification
 

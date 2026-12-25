@@ -73,6 +73,10 @@ CONFIG_ITEMS: tuple[ConfigItem, ...] = (
         "authenticated, so the scheduled dispatch workflow cannot run.",
     ),
     ConfigItem(
+        "OPERATOR_SECRET", False,
+        "Nobody can sign in to the operator page on the lab website.",
+    ),
+    ConfigItem(
         "AT_SENDER_ID", False,
         "Messages send from the Africa's Talking shared pool instead of the "
         "registered FloodSight sender ID.",

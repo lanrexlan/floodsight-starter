@@ -17,11 +17,11 @@ import logging
 import secrets as pysecrets
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 from api.schemas import LocatedInput
 
-from api.auth import require_dispatch_secret
+from api.auth import require_dispatch_secret, require_operator_secret
 from api.data_provider import nearest_cell
 from floodsight.db.supabase_client import (
     add_subscriber,
@@ -463,13 +463,13 @@ _SYNTHETIC_HISTORY = {
 }
 
 
-@router.get("/subscribers/stats")
+@router.get("/subscribers/stats", dependencies=[Depends(require_operator_secret)])
 def subscriber_stats():
     """
     Operator dashboard: subscriber totals, breakdown by area, consent rate.
 
     Falls back to synthetic demo data when Supabase is not configured so the
-    operator.html dashboard renders without error during demos.
+    website's operator page renders without error during demos.
 
     Response::
 
@@ -499,7 +499,7 @@ def subscriber_stats():
 # GET /alerts/history  (operator dashboard)
 # ---------------------------------------------------------------------------
 
-@router.get("/alerts/history")
+@router.get("/alerts/history", dependencies=[Depends(require_operator_secret)])
 def alert_history(limit: int = 20):
     """
     Operator dashboard: recent alert dispatch history.
