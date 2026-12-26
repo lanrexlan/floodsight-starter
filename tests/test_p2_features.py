@@ -48,13 +48,13 @@ def test_parse_inbound(text, expected):
 
 @pytest.mark.parametrize("area", [None, "Kosofe", "Ajeromi-Ifelodun", "X" * 120])
 def test_all_clear_sms_single_segment(area):
-    from floodsight.notifications.sms import _build_message, is_gsm7
+    from floodsight.notifications.messages import compose, is_gsm7
 
-    msg = _build_message("All Clear", area)
+    msg = compose("All Clear", area)
     assert len(msg) <= 160
     assert msg.endswith("Reply STOP to opt out")
     assert is_gsm7(msg)
-    assert "All clear" in msg
+    assert "Flood alert over" in msg
 
 
 def test_otp_sms_single_segment():

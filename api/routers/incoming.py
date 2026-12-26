@@ -12,6 +12,7 @@ Supported keywords (case-insensitive, leading/trailing noise tolerated):
 
     STOP | END | QUIT | UNSUBSCRIBE   -> deactivate subscriber
     START | RESUME | SUBSCRIBE        -> reactivate subscriber
+    ENGLISH | PIDGIN | YORUBA         -> change the language of alerts
     FLOOD [depth]                     -> flooded where they registered. Depth
                                          optional: "FLOOD 0.5", "FLOOD 50CM",
                                          "FLOOD KNEE". Pidgin and Yoruba too:
@@ -52,6 +53,7 @@ router = APIRouter(tags=["inbound"])
 
 _STOP_WORDS  = {"STOP", "END", "QUIT", "UNSUBSCRIBE", "CANCEL", "OPTOUT", "OPT-OUT"}
 _START_WORDS = {"START", "RESUME", "SUBSCRIBE", "UNSTOP"}
+_LANGUAGE_WORDS = {"ENGLISH": "en", "PIDGIN": "pcm", "YORUBA": "yo"}
 
 
 def parse_inbound(text: str) -> tuple[str, float | None]:
@@ -59,7 +61,7 @@ def parse_inbound(text: str) -> tuple[str, float | None]:
     Classify an inbound SMS body.
 
     Returns (kind, depth_m) where kind is one of:
-    'stop', 'start', 'flood', 'dry', 'unknown'.
+    'stop', 'start', 'language', 'flood', 'dry', 'unknown'.
     depth_m is only non-None for 'flood' with a parseable depth.
     """
     word = re.sub(r"[.!,;:]+$", "", (text or "").strip().upper()).strip()
@@ -67,6 +69,8 @@ def parse_inbound(text: str) -> tuple[str, float | None]:
         return "stop", None
     if word in _START_WORDS:
         return "start", None
+    if word in _LANGUAGE_WORDS:
+        return "language", None
 
     from floodsight.reports import parse_report
     report = parse_report(text)
@@ -139,6 +143,16 @@ def at_incoming(
         if kind == "start":
             found = reactivate_subscriber(phone)
             return {"status": "resubscribed" if found else "not_found", "action": "start"}
+
+        if kind == "language":
+            from floodsight.db.supabase_client import set_subscriber_language
+            from floodsight.notifications.messages import approved_languages
+
+            language = _LANGUAGE_WORDS[re.sub(r"[^A-Z]", "", text.upper())]
+            if len(approved_languages()) < 2 or language not in approved_languages():
+                return {"status": "ignored", "reason": "language_not_available"}
+            found = set_subscriber_language(phone, language)
+            return {"status": "language_set" if found else "not_found", "language": language}
 
         if kind in ("flood", "dry"):
             sub = get_subscriber_by_phone(phone)

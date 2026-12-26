@@ -132,6 +132,7 @@ def add_subscriber(
     area_name: str | None = None,
     risk_class: str | None = None,
     consent_at: str | None = None,  # ISO 8601 timestamp of explicit NDPR consent
+    language: str | None = None,    # None leaves an existing choice alone
 ) -> dict[str, Any]:
     """
     Insert or update a subscriber record.
@@ -154,6 +155,7 @@ def add_subscriber(
     if name:       payload["name"]       = name.strip()
     if area_name:  payload["area_name"]  = area_name.strip()
     if risk_class: payload["risk_class"] = risk_class
+    if language:   payload["language"]   = language
 
     result = (
         client.table("subscribers")
@@ -169,10 +171,15 @@ def add_subscriber(
 
 def get_active_subscribers() -> list[dict[str, Any]]:
     """Return active subscribers with recorded consent, never legacy unconsented rows."""
+    from floodsight.notifications.messages import approved_languages
+
     client = _get_client()
+    # The column exists once 09_subscriber_language.sql has run, which must come
+    # before any second language is switched on.
+    language = ", language" if len(approved_languages()) > 1 else ""
     result = (
         client.table("subscribers")
-        .select("id, name, phone, lat, lon, area_name, risk_class, consent_at")
+        .select("id, name, phone, lat, lon, area_name, risk_class, consent_at" + language)
         .eq("active", True)
         .execute()
     )
@@ -205,6 +212,17 @@ def get_subscriber_by_phone(phone: str) -> dict[str, Any] | None:
     )
     rows = result.data or []
     return rows[0] if rows else None
+
+
+def set_subscriber_language(phone: str, language: str) -> bool:
+    """Change the language of someone's alerts. False if the number is unknown."""
+    result = (
+        _get_client().table("subscribers")
+        .update({"language": language})
+        .eq("phone", normalize_phone(phone))
+        .execute()
+    )
+    return bool(result.data)
 
 
 def reactivate_subscriber(phone: str) -> bool:

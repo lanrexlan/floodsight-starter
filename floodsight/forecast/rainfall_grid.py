@@ -244,6 +244,11 @@ def interpolate_to_cells(
     return df
 
 
+def nearest_forecast(rainfall_grid: dict[tuple[float, float], dict], lat: float, lon: float) -> dict:
+    """The forecast that applies to a place: the nearest point's."""
+    return rainfall_grid[min(rainfall_grid, key=lambda p: (p[0] - lat) ** 2 + (p[1] - lon) ** 2)]
+
+
 def get_centre_forecast(
     rainfall_grid: dict[tuple[float, float], dict],
 ) -> dict:

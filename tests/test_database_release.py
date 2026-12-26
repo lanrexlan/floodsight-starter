@@ -158,3 +158,24 @@ def test_flood_reports_private_and_deleted_after_24_months(reports_db):
         conn.execute("SET ROLE anon")
         with pytest.raises(reports_db.errors.InsufficientPrivilege):
             add_report(conn, reporter="anon")
+
+
+def test_chosen_language_survives_confirmation_and_resubscribing(database):
+    import json
+    root = Path(__file__).resolve().parents[1]
+    phone = "+2340000000077"
+
+    def confirm(conn, **extra):
+        payload = json.dumps({"lat": 6.5, "lon": 3.3, "name": None, "area_name": "Kosofe", "risk_class": "High", **extra})
+        conn.execute("INSERT INTO pending_subscriptions(phone,code_hash,payload,expires_at) VALUES (%s,'h',%s,now()+interval '5 min')",
+                     (phone, payload))
+        return conn.execute("SELECT consume_pending_subscription(%s,'h')", (phone,)).fetchone()[0]["subscriber"]["language"]
+
+    with database.connect(DATABASE_URL) as conn:
+        for _ in range(2):  # repeatable; restored here because another test reruns 07
+            conn.execute((root / "scripts/sql/09_subscriber_language.sql").read_text(encoding="utf-8"))
+        assert confirm(conn) == "en"
+        assert confirm(conn, language="yo") == "yo"
+        assert confirm(conn) == "yo"
+        with pytest.raises(database.errors.CheckViolation):
+            confirm(conn, language="fr")
