@@ -4,6 +4,21 @@ let _subLocationRequest = 0, _subBusy = false, _subPending = null;
 const RISK_COLORS_SUB = {'Very High':'#f87171', High:'#fb923c', Moderate:'#fbbf24', Low:'#34d399'};
 const subElement = id => document.getElementById(id);
 
+// Offer a language only when there is a real choice.
+async function subLoadLanguages() {
+  try {
+    const res = await fetch(`${API}/product-status`);
+    const languages = Object.entries((await res.json()).sms_languages || {});
+    if (!res.ok || languages.length < 2) return;
+    for (const [code, name] of languages) {
+      const option = document.createElement('option');
+      option.value = code; option.textContent = name;
+      subElement('sub-language').append(option);
+    }
+    subElement('sub-language').value = languages[0][0];
+    subElement('sub-language-field').hidden = false;
+  } catch { /* English only until the service answers. */ }
+}
 function subMessage(message, error = false) {
   const el = subElement('sub-status');
   el.textContent = message;
@@ -19,7 +34,7 @@ function subCheckReady() {
   const phone = subElement('sub-phone').value.trim();
   const ready = phone.length >= 7 && _subLat !== null && subElement('sub-consent').checked;
   subElement('sub-submit').disabled = !ready || _subBusy || !!_subPending;
-  for (const id of ['sub-phone', 'sub-name', 'sub-area', 'sub-consent']) subElement(id).disabled = _subBusy || !!_subPending;
+  for (const id of ['sub-phone', 'sub-name', 'sub-area', 'sub-consent', 'sub-language']) subElement(id).disabled = _subBusy || !!_subPending;
   document.querySelector('.btn-locate').disabled = _subBusy || !!_subPending;
   subElement('sub-confirm').disabled = _subBusy;
   subElement('sub-cancel').disabled = _subBusy;
@@ -119,6 +134,7 @@ async function submitSubscription() {
   if (_subBusy || _subPending || subElement('sub-submit').disabled) return;
   const body = {phone:subElement('sub-phone').value.trim(), name:subElement('sub-name').value.trim() || null,
     lat:_subLat, lon:_subLon, area_name:subElement('sub-area').value.trim() || null, consent:subElement('sub-consent').checked};
+  if (!subElement('sub-language-field').hidden) body.language = subElement('sub-language').value;
   if (body.lat === null || !body.consent) return;
   _subBusy = true; subCheckReady();
   subElement('sub-submit').textContent = 'Requesting subscription…';
@@ -153,3 +169,4 @@ async function subConfirmCode() {
 subElement('sub-code').addEventListener('keydown', event => {
   if (event.key === 'Enter') { event.preventDefault(); subConfirmCode(); }
 });
+subLoadLanguages();

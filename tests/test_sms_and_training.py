@@ -33,9 +33,9 @@ AREAS = [
 @pytest.mark.parametrize("level", ["Watch", "Warning"])
 @pytest.mark.parametrize("area", AREAS)
 def test_sms_single_segment_with_optout(level, area):
-    from floodsight.notifications.sms import _build_message, is_gsm7
+    from floodsight.notifications.messages import compose, is_gsm7
 
-    msg = _build_message(level, area)
+    msg = compose(level, area)
     assert len(msg) <= 160, f"{level}/{area!r}: {len(msg)} chars — splits billing"
     assert msg.endswith("Reply STOP to opt out"), "opt-out must never be truncated"
     assert is_gsm7(msg), f"non-GSM-7 char forces UCS-2 (3x billing): {msg!r}"
@@ -43,10 +43,10 @@ def test_sms_single_segment_with_optout(level, area):
 
 
 def test_sms_mentions_area():
-    from floodsight.notifications.sms import _build_message
+    from floodsight.notifications.messages import compose
 
-    assert "Kosofe" in _build_message("Warning", "Kosofe")
-    assert "your area" in _build_message("Watch", None)
+    assert "Kosofe" in compose("Warning", "Kosofe")
+    assert "your area" in compose("Watch", None)
 
 
 # ---------------------------------------------------------------------------

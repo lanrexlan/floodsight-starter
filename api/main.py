@@ -127,12 +127,14 @@ def product_status():
     from floodsight import config
     from api.runtime import experimental_depth_enabled
     from floodsight.alerts.engine import watch_thresholds
+    from floodsight.notifications.messages import LANGUAGES, approved_languages
     watch_24h, watch_72h = watch_thresholds()  # for the current season
     return {"stage": "controlled_pilot", "coverage_bbox": AOI_BBOX,
             "grid_resolution_m": GRID_RESOLUTION_M, "risk_breaks": RISK_CLASS_BREAKS,
             "depth_model": "experimental", "official_emergency_service": False,
             "experimental_depth_enabled": experimental_depth_enabled(),
             "flood_reports_enabled": flood_reports.enabled(),
+            "sms_languages": {code: LANGUAGES[code] for code in approved_languages()},
             "alert_thresholds": {"WARNING_24H": config.RAIN_WARNING_24H_MM,
                 "WARNING_72H": config.RAIN_WARNING_72H_MM,
                 "WATCH_HIGH_24H": watch_24h,

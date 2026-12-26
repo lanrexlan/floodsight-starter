@@ -468,6 +468,7 @@ h2 em { font-style: italic; font-weight: 300; color: var(--accent); }
   color: var(--muted); text-transform: uppercase; letter-spacing: .05em;
   margin-bottom: 6px;
 }
+.sub-field select,
 .sub-field input[type="text"],
 .sub-field input[type="tel"] {
   width: 100%; padding: 11px 14px;
@@ -475,7 +476,7 @@ h2 em { font-style: italic; font-weight: 300; color: var(--accent); }
   border-radius: 8px; color: var(--text); font-size: 15px;
   box-sizing: border-box; transition: border-color .15s;
 }
-.sub-field input:focus { outline: none; border-color: var(--accent); }
+.sub-field select:focus, .sub-field input:focus { outline: none; border-color: var(--accent); }
 .sub-location-row { display: flex; gap: 8px; align-items: center; }
 .sub-location-row input { flex: 1; }
 .btn-locate {
@@ -1001,6 +1002,11 @@ footer {
             </button>
           </div>
           <ul id="sub-places" aria-label="Choose an LGA centre" hidden></ul>
+        </div>
+
+        <div class="sub-field" id="sub-language-field" hidden>
+          <label for="sub-language">Language for your alerts</label>
+          <select id="sub-language"></select>
         </div>
 
         <p class="sub-note">Typing an LGA selects its area centre, not your address. Use GPS for your current location, and confirm the selected location before subscribing. GPS coordinates are stored with your subscription.</p>

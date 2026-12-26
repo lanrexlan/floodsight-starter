@@ -117,6 +117,17 @@ class SubscribeRequest(LocatedInput):
     name:      str | None = Field(default=None, max_length=120)
     area_name: str | None = Field(default=None, max_length=200)
     consent:   bool = False  # NDPR: explicit consent required
+    # Language for alerts; leave out to keep the current one (English at first)
+    language:  str | None = Field(default=None, max_length=3)
+
+    @field_validator("language")
+    @classmethod
+    def validate_language(cls, v: str | None) -> str | None:
+        from floodsight.notifications.messages import approved_languages
+        if v is not None and v not in approved_languages():
+            raise ValueError("That language is not available yet.")
+        # Nothing to store until there is a real choice.
+        return v if len(approved_languages()) > 1 else None
 
     @field_validator("phone")
     @classmethod
@@ -198,6 +209,7 @@ def subscribe(req: SubscribeRequest, request: Request):
                     "name":      req.name,
                     "area_name": req.area_name,
                     "risk_class": str(signup_cell["risk_class"]),
+                    **({"language": req.language} if req.language else {}),
                 },
                 expires_at = expires,
             )
@@ -222,23 +234,25 @@ def subscribe(req: SubscribeRequest, request: Request):
 
     return _complete_subscription(
         phone=req.phone, lat=req.lat, lon=req.lon,
-        name=req.name, area_name=req.area_name,
+        name=req.name, area_name=req.area_name, language=req.language,
     )
 
 
 def _complete_subscription(
     phone: str, lat: float, lon: float,
     name: str | None, area_name: str | None, confirmed_row: dict | None = None,
+    language: str | None = None,
 ) -> dict:
     """Nearest-cell lookup + Supabase upsert — shared by both flows."""
     try:
         cell       = nearest_cell(lat, lon)
         risk_class = str(cell["risk_class"])
+        lga        = cell.get("lga_name")
     except Exception as exc:
         if isinstance(exc, HTTPException):
             raise
         log.warning("nearest_cell failed for (%s, %s): %s", lat, lon, exc)
-        risk_class = None
+        risk_class = lga = None
 
     try:
         row = confirmed_row or add_subscriber(
@@ -249,6 +263,7 @@ def _complete_subscription(
             area_name  = area_name,
             risk_class = risk_class,
             consent_at = datetime.now(timezone.utc).isoformat(),
+            language   = language,
         )
     except RuntimeError as exc:
         # Missing env vars — Supabase not configured
@@ -275,23 +290,11 @@ def _complete_subscription(
     try:
         from floodsight.notifications.africastalking import send_sms as _at_send
 
-        area = (row.get("area_name") or area_name or "your area").strip()
+        from floodsight.notifications.messages import compose
 
-        # Compose to fit ONE GSM-7 segment (<=160 chars) so every welcome
-        # message bills as a single SMS. The opt-out suffix is required on
-        # every message (NDPR) and is never truncated — the area name is
-        # dropped first if a pathological name would overflow the budget.
-        suffix = " Reply STOP to opt out"
-        head   = f"FloodSight: {phone} is registered for flood alerts"
-        tail   = ". We will text you when a Watch or Warning is issued."
-
-        body = f"{head} in {area}{tail}"
-        if len(body) + len(suffix) > 160:
-            body = f"{head}{tail}"
-        if len(body) + len(suffix) > 160:
-            body = body[: 160 - len(suffix)].rsplit(" ", 1)[0]
-        body += suffix
-
+        # The LGA the alerts will be for, as in the alerts themselves.
+        area = lga if isinstance(lga, str) else (row.get("area_name") or area_name)
+        body = compose("Welcome", area, row.get("language") or language or "en")
         _at_send(message=body, recipients=[phone])
         welcome_sent = True
         log.info("Welcome SMS sent to %s (%s)", phone, area)
@@ -385,6 +388,7 @@ def confirm_subscription(req: ConfirmRequest, request: Request):
         lon       = float(payload.get("lon")),
         name      = payload.get("name"),
         area_name = payload.get("area_name"),
+        language  = payload.get("language"),
     )
 
 

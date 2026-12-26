@@ -14,104 +14,16 @@ If any required env var is missing, send_sms() raises RuntimeError.
 All other exceptions (AT API errors) are propagated so dispatch.py can log
 them and count failed sends.
 
-Message guidelines (enforced by _build_message, tested in tests/)
-------------------------------------------------------------------
-- <=160 chars in GSM-7 so every alert bills as ONE segment. The previous
-  template was 178 chars with a typical area name; the trim cut the
-  "Reply STOP" opt-out (an NDPR compliance problem) and appended a U+2026
-  ellipsis — a non-GSM-7 character that silently switched the whole
-  message to UCS-2 encoding, splitting it into 3 billed segments.
-- The opt-out instruction is composed LAST and is never truncated;
-  the details section shrinks instead.
-- GSM-7-safe characters only (no em dashes, no Unicode ellipsis).
-- Include the area name so recipients know the message is relevant.
-- Clear, calm tone — panic phrasing is counterproductive.
+The wording lives in floodsight/notifications/messages.py.
 """
 
 from __future__ import annotations
 
 import logging
-import os
+
+from floodsight.notifications.messages import compose, is_gsm7  # noqa: F401 (is_gsm7 is used by callers)
 
 log = logging.getLogger(__name__)
-
-# Max SMS length for a single segment (GSM-7 encoding)
-_MAX_CHARS = 160
-
-# Opt-out suffix — REQUIRED on every message, never truncated.
-_STOP_SUFFIX = " Reply STOP to opt out"
-
-# Basic GSM-7 alphabet (plus extension chars we allow). Anything outside
-# this set forces UCS-2 encoding for the WHOLE message -> 70-char segments.
-_GSM7 = set(
-    "@£$¥èéùìòÇ\nØø\rÅå"
-    "Δ_ΦΓΛΩΠΨΣΘΞ"
-    "ÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?"
-    "¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§"
-    "¿abcdefghijklmnopqrstuvwxyzäöñüà"
-    "^{}\\[~]|€"
-)
-
-
-def is_gsm7(text: str) -> bool:
-    """True if every character fits the GSM-7 alphabet (single-segment safe)."""
-    return all(ch in _GSM7 for ch in text)
-
-
-# ---------------------------------------------------------------------------
-# Message templates
-# ---------------------------------------------------------------------------
-
-def _build_message(alert_level: str, area_name: str | None) -> str:
-    """
-    Compose an alert SMS that is guaranteed to:
-      1. end with the STOP opt-out instruction (never truncated),
-      2. fit in one GSM-7 segment (<=160 chars),
-      3. contain only GSM-7 characters.
-
-    If the message would exceed 160 chars, the safety advice is kept and
-    the map URL dropped first; pathological area names are word-trimmed.
-    The opt-out suffix always stays.
-    """
-    area = (area_name or "your area").strip()
-
-    if alert_level == "Warning":
-        head   = f"FloodSight ALERT: Flood Warning for {area}."
-        detail = " Avoid low roads. Move to higher ground if needed."
-    elif alert_level == "All Clear":
-        head   = f"FloodSight: All clear threshold status for {area}."
-        detail = " Flooding can still occur. Avoid flooded roads."
-        # Ask once, when the alert is over and both answers are known. Only when
-        # the sending number can receive replies.
-        if os.getenv("SMS_REPLIES_ENABLED", "false").strip().lower() == "true":
-            head   = f"FloodSight: Alert over for {area}."
-            detail = " Did it flood near you? Reply FLOOD or DRY. Avoid flooded roads."
-    else:  # Watch
-        head   = f"FloodSight: Flood Watch for {area}."
-        detail = " Heavy rain expected - avoid flood-prone streets."
-
-    url = " Map: rankineinnovationlab.com/floodsight"
-
-    budget = _MAX_CHARS - len(_STOP_SUFFIX)
-
-    # Add optional parts only while they fit: safety advice first, URL last.
-    msg = head
-    if len(msg + detail) <= budget:
-        msg += detail
-    if len(msg + url) <= budget:
-        msg += url
-    if len(msg) > budget:
-        # Extreme area names: hard-trim at a word boundary
-        msg = msg[:budget].rsplit(" ", 1)[0]
-
-    msg = msg + _STOP_SUFFIX
-
-    # Belt and braces — a non-GSM-7 char would triple the billing
-    if not is_gsm7(msg):
-        msg = "".join(ch if ch in _GSM7 else "?" for ch in msg)
-        log.warning("Non-GSM-7 characters replaced in SMS body: %r", msg)
-
-    return msg
 
 
 # ---------------------------------------------------------------------------
@@ -137,7 +49,8 @@ def send_otp(to_number: str, code: str) -> None:
 
 
 def send_sms(
-    to_number: str, alert_level: str, area_name: str | None = None
+    to_number: str, alert_level: str, area_name: str | None = None,
+    language: str = "en", when: str | None = None, cause: str = "rain",
 ) -> dict:
     """
     Send a flood alert SMS via Africa's Talking.
@@ -147,6 +60,7 @@ def send_sms(
     to_number   : E.164 recipient number, e.g. +2348012345678
     alert_level : "Watch", "Warning", or "All Clear"
     area_name   : human-readable location name (optional but recommended)
+    language, when, cause : see messages.compose
 
     Returns
     -------
@@ -171,7 +85,7 @@ def send_sms(
     """
     from floodsight.notifications.africastalking import send_sms as _at_send
 
-    body = _build_message(alert_level, area_name)
+    body = compose(alert_level, area_name, language, when, cause)
     log.debug("SMS -> %s | %s | %d chars", to_number, alert_level, len(body))
 
     result = _at_send(message=body, recipients=[to_number])

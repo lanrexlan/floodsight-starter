@@ -57,6 +57,35 @@ from api.auth import require_dispatch_secret as _check_auth
 # POST /alerts/dispatch
 # ---------------------------------------------------------------------------
 
+def alert_details(level: str, lga: str | None, lat: float, lon: float, alert_data: dict, rainfall: dict) -> tuple[str | None, str]:
+    """(when, cause) for one person's message, so it says what is really coming.
+
+    A surge or dam advisory lifts No Alert to Watch and Watch to Warning. So where
+    one is active, a Watch means that rain alone would not have triggered it.
+    """
+    from datetime import datetime
+
+    from floodsight.alerts.engine import watch_thresholds
+    from floodsight.config import COASTAL_UPGRADE_LGAS, OGUN_UPGRADE_LGAS
+    from floodsight.forecast.rainfall_grid import nearest_forecast
+    from floodsight.notifications.messages import when_words
+
+    if level == "Watch":
+        if lga in COASTAL_UPGRADE_LGAS and (alert_data.get("coastal") or {}).get("advisory"):
+            return None, "sea"
+        if lga in OGUN_UPGRADE_LGAS and (alert_data.get("dam") or {}).get("advisory"):
+            return None, "river"
+    if not rainfall:
+        return None, "rain"
+    forecast = nearest_forecast(rainfall, lat, lon)
+    # Most of the rain is already down and what is coming would not trigger an alert.
+    if (forecast.get("observed_24h_mm", 0) > forecast.get("forecast_48h_mm", 0)
+            and forecast.get("forecast_24h_mm", 0) < watch_thresholds()[0]):
+        return None, "fallen"
+    starts = forecast.get("rain_starts_at")
+    return when_words(datetime.fromisoformat(starts) if starts else None), "rain"
+
+
 @router.post("/alerts/dispatch")
 def dispatch_alerts(request: Request, dry_run: bool = False):
     """
@@ -112,6 +141,7 @@ def dispatch_alerts(request: Request, dry_run: bool = False):
         today_lagos,
     )
     from floodsight.notifications.sms import send_sms
+    from api.runtime import production
 
     # One engine for dashboard AND messages, including coastal/dam upgrades.
     # The previous path passed the (observations, source) tuple as a dict and
@@ -121,6 +151,10 @@ def dispatch_alerts(request: Request, dry_run: bool = False):
     alert_data = get_grid_alerts(PILOT_LAT, PILOT_LON)
     gdf, _ = get_grid()
     cell_alerts = alert_data["alert_levels"]
+    try:
+        rainfall = fetch_rainfall_grid()  # cached by the call above; used for the timing only
+    except RuntimeError:
+        rainfall = {}
     if dry_run:
         return {"dry_run": True, "alert_counts": alert_data["alert_counts"], "highest_alert": alert_data["highest_alert"], "sent": 0}
     # 2. Build KD-tree from grid cell centroids (WGS84 lat/lon)
@@ -197,11 +231,14 @@ def dispatch_alerts(request: Request, dry_run: bool = False):
         level  = cell_alerts[cell_positions[str(cell['cell_id'])]]
         sub_id = str(sub["id"])
         area   = sub.get("area_name") or "Unknown"
+        lga    = cell.get("lga_name")
+        lga    = lga if isinstance(lga, str) else None
+        language = sub.get("language") or "en"
 
         if level == "No Alert":
             # Not skipped yet — the all-clear pass below decides whether
             # this subscriber gets a stand-down message (P2 item 9).
-            no_alert_subs.append((sub, sub_id, area))
+            no_alert_subs.append((sub, sub_id, area, lga or area))
             continue
 
         if already_alerted(sub_id, level, event_date):
@@ -223,10 +260,14 @@ def dispatch_alerts(request: Request, dry_run: bool = False):
             # Capture the AT recipient record so the messageId can be stored:
             # it is the only key that lets an inbound delivery report be
             # matched back to this alert_log row.
+            when, cause = alert_details(level, lga, sub["lat"], sub["lon"], alert_data, rainfall)
             at_recipient = send_sms(
                 to_number   = sub["phone"],
                 alert_level = level,
-                area_name   = area,
+                area_name   = lga or area,
+                language    = language,
+                when        = when,
+                cause       = cause,
             ) or {}
             log_alert_sent(
                 sub_id, level, event_date,
@@ -275,7 +316,7 @@ def dispatch_alerts(request: Request, dry_run: bool = False):
             and str(r.get("event_date")) == event_date
         }
 
-        for sub, sub_id, area in no_alert_subs:
+        for sub, sub_id, area, place in no_alert_subs:
             if sub_id in alerted_recently and sub_id not in allclear_today:
                 try:
                     if production():
@@ -286,7 +327,8 @@ def dispatch_alerts(request: Request, dry_run: bool = False):
                     recipient = send_sms(
                         to_number   = sub["phone"],
                         alert_level = "All Clear",
-                        area_name   = area,
+                        area_name   = place,
+                        language    = sub.get("language") or "en",
                     )
                     log_alert_sent(sub_id, "All Clear", event_date,
                         at_message_id=(recipient or {}).get("messageId"),

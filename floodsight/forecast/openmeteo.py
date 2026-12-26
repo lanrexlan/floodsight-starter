@@ -45,7 +45,7 @@ import logging
 import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 log = logging.getLogger(__name__)
 
@@ -107,6 +107,23 @@ def _fetch_model_hourly(
     times  = payload["hourly"]["time"]
     precip = [p if p is not None else 0.0 for p in payload["hourly"]["precipitation"]]
     return times, precip
+
+
+def rain_peak(hourly: list[float], now_idx: int, hours: int = 48, window: int = 6) -> tuple[int, float] | None:
+    """When the next heavy spell starts: (hours from now, mm in the spell).
+
+    Looks at every six-hour window in the next two days and takes the FIRST that
+    reaches 80% of the wettest, because people need to hear about the nearer one.
+    The start is its first properly wet hour. None if no window has 5 mm.
+    """
+    ahead = hourly[now_idx : now_idx + hours]
+    totals = [sum(ahead[i : i + window]) for i in range(max(0, len(ahead) - window + 1))]
+    if not totals or max(totals) < 5:
+        return None
+    first = next(i for i, total in enumerate(totals) if total >= 0.8 * max(totals))
+    wet = max(1.0, 0.1 * totals[first])
+    start = next((i for i in range(first, first + window) if ahead[i] >= wet), first)
+    return start, round(totals[first], 1)
 
 
 # ---------------------------------------------------------------------------
@@ -209,6 +226,7 @@ def fetch_combined(lat: float, lon: float) -> dict:
     forecast_48h = sum(merged_precip[now_idx : now_idx + 48])
     forecast_72h = sum(merged_precip[now_idx : now_idx + 72])
     rain_72h_combined = observed_24h + forecast_48h
+    peak = rain_peak(merged_precip, now_idx)
 
     # ── Step 5: build result dict ─────────────────────────────────────────
     succeeded = list(model_results.keys())
@@ -234,6 +252,8 @@ def fetch_combined(lat: float, lon: float) -> dict:
         "data_mode":        "observed+forecast",
         "fetched_at":       datetime.now(timezone.utc).isoformat(),
         "valid_from":       current_hour_str,
+        # ISO time (UTC) the next heavy spell starts, or None
+        "rain_starts_at":   (now_dt + timedelta(hours=peak[0])).isoformat() if peak else None,
         "lat":              lat,
         "lon":              lon,
     }

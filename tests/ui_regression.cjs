@@ -227,3 +227,14 @@ test('a late answer is not shown against a different place',async()=>{
   answer(response({status:'stored'},201)); await sending;
   assert.equal(h.el('report-status').textContent,''); assert.equal(h.el('report-answers').hidden,false);
 });
+
+test('alert language is offered only when there is a choice, and is sent',async()=>{
+  const h=harness('dashboard/subscription.js'); h.el('sub-language-field').hidden=true;
+  h.c.fetch=async()=>response({sms_languages:{en:'English'}}); await h.c.subLoadLanguages();
+  assert.equal(h.el('sub-language-field').hidden,true);
+  h.c.fetch=async()=>response({sms_languages:{en:'English',yo:'Yoruba'}}); await h.c.subLoadLanguages();
+  assert.equal(h.el('sub-language-field').hidden,false); assert.equal(h.el('sub-language').children.length,2);
+  ready(h); h.el('sub-language').value='yo'; let body;
+  h.c.fetch=async(url,o)=>{ body=JSON.parse(o.body); return response({status:'subscribed',area_name:'Epe'}); };
+  await h.c.submitSubscription(); assert.equal(body.language,'yo');
+});

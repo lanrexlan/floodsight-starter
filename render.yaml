@@ -18,6 +18,8 @@ services:
         value: "false"
       - key: SMS_REPLIES_ENABLED
         value: "false"
+      - key: SMS_LANGUAGES
+        value: "en"
       - key: HEALTH_DISPATCH_ENABLED
         value: "false"
       - key: BRIEFING_DISPATCH_ENABLED

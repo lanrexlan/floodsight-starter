@@ -178,15 +178,15 @@ def test_report_notes_the_alert_on_show_without_a_new_forecast():
 
 
 def test_all_clear_asks_only_when_replies_can_arrive(monkeypatch):
-    from floodsight.notifications.sms import _build_message, is_gsm7
+    from floodsight.notifications.messages import compose, is_gsm7
     monkeypatch.delenv("SMS_REPLIES_ENABLED", raising=False)
-    assert "FLOOD or DRY" not in _build_message("All Clear", "Kosofe")
+    assert "FLOOD or DRY" not in compose("All Clear", "Kosofe")
     monkeypatch.setenv("SMS_REPLIES_ENABLED", "true")
     for area in ("Kosofe", "Lagos Mainland", "Amuwo-Odofin"):
-        message = _build_message("All Clear", area)
+        message = compose("All Clear", area)
         assert "Reply FLOOD or DRY" in message and message.endswith("Reply STOP to opt out")
         assert len(message) <= 160 and is_gsm7(message)
-    assert "FLOOD or DRY" not in _build_message("Warning", "Kosofe")
+    assert "FLOOD or DRY" not in compose("Warning", "Kosofe")
 
 
 def test_erasure_reaches_sms_reports(monkeypatch):
