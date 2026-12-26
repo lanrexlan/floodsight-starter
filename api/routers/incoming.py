@@ -10,8 +10,9 @@ Closes two P2 gaps in one endpoint:
 
 Supported keywords (case-insensitive, leading/trailing noise tolerated):
 
-    STOP | END | QUIT | UNSUBSCRIBE   -> deactivate subscriber
-    START | RESUME | SUBSCRIBE        -> reactivate subscriber
+    STOP | END | QUIT | UNSUBSCRIBE   -> stop alerts, and confirm by SMS. "STOP PLEASE",
+                                         "FLOODSIGHT STOP" and similar count too.
+    START | RESUME | SUBSCRIBE        -> start alerts again, and confirm by SMS
     ENGLISH | PIDGIN | YORUBA         -> change the language of alerts
     FLOOD [depth]                     -> flooded where they registered. Depth
                                          optional: "FLOOD 0.5", "FLOOD 50CM",
@@ -44,6 +45,7 @@ import hmac
 import logging
 import os
 import re
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Form, HTTPException, Query
 
@@ -54,6 +56,19 @@ router = APIRouter(tags=["inbound"])
 _STOP_WORDS  = {"STOP", "END", "QUIT", "UNSUBSCRIBE", "CANCEL", "OPTOUT", "OPT-OUT"}
 _START_WORDS = {"START", "RESUME", "SUBSCRIBE", "UNSTOP"}
 _LANGUAGE_WORDS = {"ENGLISH": "en", "PIDGIN": "pcm", "YORUBA": "yo"}
+# "Rain don stop" is about the weather, not a request to leave.
+_ABOUT_WATER = {"FLOOD", "FLOODS", "FLOODED", "FLOODING", "WATER", "RAIN", "RAINING", "OMI", "OJO", "IKUN", "DRY"}
+
+# When the last text and delivery report reached this server (since it started).
+# /launch-check shows these times, so a STOP test can be checked in a browser.
+last_seen: dict[str, datetime] = {}
+
+
+def _wants_to_stop(text: str) -> bool:
+    """People do not always send STOP alone, and missing a request to leave is the
+    worse mistake: someone who left by accident is told how to come back."""
+    words = re.findall(r"[A-Z]+", (text or "").upper())
+    return bool(words) and (words[0] == "STOP" or ("STOP" in words and len(words) <= 6 and not _ABOUT_WATER & set(words)))
 
 
 def parse_inbound(text: str) -> tuple[str, float | None]:
@@ -65,7 +80,7 @@ def parse_inbound(text: str) -> tuple[str, float | None]:
     depth_m is only non-None for 'flood' with a parseable depth.
     """
     word = re.sub(r"[.!,;:]+$", "", (text or "").strip().upper()).strip()
-    if word in _STOP_WORDS:
+    if word in _STOP_WORDS or _wants_to_stop(text):
         return "stop", None
     if word in _START_WORDS:
         return "start", None
@@ -99,6 +114,22 @@ def _report_date(subscriber_id: str) -> str:
     return yesterday if (today, "All Clear") in sent and today not in alerted and yesterday in alerted else today
 
 
+def _confirm(sub: dict | None, level: str) -> bool:
+    """Text back what changed. A failure here never undoes the change itself."""
+    if not sub:
+        return False
+    try:
+        from api.data_provider import nearest_cell
+        from floodsight.notifications.sms import send_sms
+
+        lga = nearest_cell(sub["lat"], sub["lon"]).get("lga_name") if level == "Welcome" else None
+        send_sms(sub["phone"], level, lga if isinstance(lga, str) else None, sub.get("language") or "en")
+        return True
+    except Exception as exc:
+        log.warning("Could not confirm %s by SMS (%s)", level, type(exc).__name__)
+        return False
+
+
 def _check_token(token: str) -> None:
     expected = os.getenv("AT_WEBHOOK_TOKEN", "").strip()
     if not expected:
@@ -117,6 +148,7 @@ def at_incoming(
 ):
     """Handle one inbound SMS from Africa's Talking."""
     _check_token(token)
+    last_seen["reply"] = datetime.now(timezone.utc)
 
     from floodsight.db.supabase_client import (
         deactivate_subscriber,
@@ -137,12 +169,20 @@ def at_incoming(
 
     try:
         if kind == "stop":
+            # Stop first. Confirm once, and only to someone who was getting alerts.
+            try:
+                before = get_subscriber_by_phone(phone)
+            except Exception:
+                before = None
             found = deactivate_subscriber(phone)
-            return {"status": "unsubscribed" if found else "not_found", "action": "stop"}
+            confirmed = _confirm(before if before and before.get("active") else None, "Stopped")
+            return {"status": "unsubscribed" if found else "not_found", "action": "stop", "confirmed": confirmed}
 
         if kind == "start":
+            before = get_subscriber_by_phone(phone)
             found = reactivate_subscriber(phone)
-            return {"status": "resubscribed" if found else "not_found", "action": "start"}
+            confirmed = _confirm(before if before and not before.get("active") else None, "Welcome")
+            return {"status": "resubscribed" if found else "not_found", "action": "start", "confirmed": confirmed}
 
         if kind == "language":
             from floodsight.db.supabase_client import set_subscriber_language
@@ -239,6 +279,7 @@ def at_delivery_report(
     that can never succeed.
     """
     _check_token(token)
+    last_seen["delivery"] = datetime.now(timezone.utc)
 
     if not id:
         # Nothing to correlate on — accept and drop, do not make AT retry.
@@ -246,8 +287,8 @@ def at_delivery_report(
         return {"status": "ignored", "reason": "no_message_id"}
 
     log.info(
-        "Delivery report: id=%s status=%s phone=%s reason=%s",
-        id, status, phoneNumber, failureReason or "-",
+        "Delivery report: id=%s status=%s reason=%s",
+        id, status, failureReason or "-",
     )
 
     if status not in _TERMINAL_STATUSES:

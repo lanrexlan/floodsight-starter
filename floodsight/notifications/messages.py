@@ -9,7 +9,8 @@ Yoruba is written without tone marks or under-dots. Those letters are outside th
 standard SMS alphabet and would turn one billed message into two or three.
 
 Every message must fit one 160-character SMS for every Lagos LGA, always say what
-to do, and always end with how to stop. Tests check every combination.
+to do, and always end with how to stop. The one exception is the reply to STOP
+itself, which says how to start again. Tests check every combination.
 """
 
 from __future__ import annotations
@@ -58,6 +59,7 @@ _TEXT = {
         "do All Clear": " Some roads may still be flooded, so take care.",
         "ask": " Did it flood near you? Reply FLOOD or DRY.",
         "welcome": "FloodSight: you will get flood alerts for {area} by SMS.",
+        "stopped": "FloodSight: your flood alerts have stopped. Text START to get them again.",
     },
     "pcm": {
         "here": "your area", "stop": " Reply STOP to stop am",
@@ -70,6 +72,7 @@ _TEXT = {
         "do All Clear": " Water fit still dey some road, so take care.",
         "ask": " Flood happen for your side? Reply FLOOD or DRY.",
         "welcome": "FloodSight: we go send you flood alert for {area} by SMS.",
+        "stopped": "FloodSight: we don stop your flood alert. Text START if you want am again.",
     },
     "yo": {
         "here": "adugbo yin", "stop": " Fi STOP ranse lati jade",
@@ -82,6 +85,7 @@ _TEXT = {
         "do All Clear": " Omi le wa loju ona sibe, e sora.",
         "ask": " Se ikun omi sele nitosi yin? Fi FLOOD tabi DRY ranse.",
         "welcome": "FloodSight: a o maa fi ikilo ikun omi fun {area} ranse si yin.",
+        "stopped": "FloodSight: a ti da ikilo ikun omi yin duro. Fi START ranse ti e ba tun fe e.",
     },
 }
 _EMERGENCY = {"en": " Help: 112.", "pcm": " Help: 112.", "yo": " Pajawiri: 112."}
@@ -120,13 +124,15 @@ def when_words(starts_at: datetime | None, now: datetime | None = None) -> str |
 
 def compose(level: str, area: str | None, language: str = "en", when: str | None = None, cause: str = "rain") -> str:
     """
-    level : "Watch", "Warning", "All Clear" or "Welcome"
+    level : "Watch", "Warning", "All Clear", "Welcome" or "Stopped"
     when  : a key from when_words(), or None if there is no clear time
     cause : "rain" (coming), "fallen" (rain already down), "sea" or "river"
     """
     if language not in approved_languages():
         language = "en"
     words = _TEXT[language]
+    if level == "Stopped":
+        return words["stopped"]
     area = "".join(ch for ch in (area or "").strip() if ch in _GSM7 and ch != "\n") or words["here"]
     stop = words["stop"]
 

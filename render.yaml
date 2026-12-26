@@ -12,6 +12,8 @@ services:
         value: "true"
       - key: ALERT_DISPATCH_ENABLED
         value: "false"
+      - key: ALERT_AUDIENCE
+        value: "pilot"
       - key: ENABLE_EXPERIMENTAL_DEPTH
         value: "false"
       - key: FLOOD_REPORTS_ENABLED

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import hmac
 import logging
+import os
 import secrets as pysecrets
 from datetime import datetime, timedelta, timezone
 
@@ -23,6 +24,7 @@ from api.schemas import LocatedInput
 
 from api.auth import require_dispatch_secret, require_operator_secret
 from api.data_provider import nearest_cell
+from api.security import client_address
 from floodsight.db.supabase_client import (
     add_subscriber,
     bump_pending_attempts,
@@ -55,7 +57,7 @@ from api.otp import hash_code as _hash_code
 from api.otp import otp_required as _otp_required
 
 import time as _time
-from collections import defaultdict
+from collections import defaultdict, deque
 
 log = logging.getLogger(__name__)
 
@@ -103,6 +105,23 @@ def _rate_check(phone: str, ip: str) -> None:
             headers={"Retry-After": str(_IP_TTL)},
         )
     _ip_windows[ip].append(now)
+
+
+# Every sign-up costs an SMS. The limits above stop one person; this one stops many
+# addresses together from running up the bill.
+_signups: deque = deque()
+
+
+def _hourly_check() -> None:
+    limit = int(os.getenv("SIGNUPS_PER_HOUR", "300"))
+    now = _time.monotonic()
+    while _signups and now - _signups[0] >= 3600:
+        _signups.popleft()
+    if len(_signups) >= limit:
+        log.error("SIGNUPS_PER_HOUR reached (%d). New sign-ups are paused for now.", limit)
+        raise HTTPException(503, "Sign-up is very busy right now. Please try again in an hour.",
+                            headers={"Retry-After": "3600"})
+    _signups.append(now)
 
 
 router = APIRouter(tags=["subscriptions"])
@@ -191,9 +210,10 @@ def subscribe(req: SubscribeRequest, request: Request):
     and returns ``{"status": "pending_confirmation"}`` — the subscription
     is only written after POST /subscribe/confirm.
     """
-    _rate_check(req.phone, request.client.host if request.client else "unknown")
+    _rate_check(req.phone, client_address(request))
     # Check actual cell coverage before storing a pending record or sending SMS.
     signup_cell = nearest_cell(req.lat, req.lon)
+    _hourly_check()
     if _otp_required():
         code = f"{pysecrets.randbelow(10**6):06d}"
         expires = (
@@ -221,7 +241,10 @@ def subscribe(req: SubscribeRequest, request: Request):
 
             send_otp(req.phone, code)
         except Exception as exc:
-            log.error("OTP SMS failed for %s: %s", req.phone, exc)
+            log.error("OTP SMS failed: %s", exc)
+            if "donotdisturb" in str(exc).lower():
+                raise HTTPException(422, "Your network blocked our code because Do Not Disturb is on for "
+                                         "this number. Text ALLOW to 2442, then try again.") from exc
             raise HTTPException(
                 status_code=502, detail="Could not send confirmation code."
             ) from exc
@@ -297,9 +320,9 @@ def _complete_subscription(
         body = compose("Welcome", area, row.get("language") or language or "en")
         _at_send(message=body, recipients=[phone])
         welcome_sent = True
-        log.info("Welcome SMS sent to %s (%s)", phone, area)
+        log.info("Welcome SMS sent (%s)", area)
     except Exception as exc:
-        log.error("Welcome SMS failed for %s: %s", phone, exc)
+        log.error("Welcome SMS failed: %s", exc)
 
     return {
         "status":       "subscribed",
@@ -336,7 +359,7 @@ def confirm_subscription(req: ConfirmRequest, request: Request):
     Errors: 404 no pending request | 410 code expired |
     429 too many attempts | 401 wrong code.
     """
-    _rate_check(req.phone, request.client.host if request.client else "unknown")
+    _rate_check(req.phone, client_address(request))
     from api.runtime import production
     if production():
         from floodsight.db.supabase_client import consume_pending_subscription
@@ -556,8 +579,7 @@ def unsubscribe(phone: str, request: Request):
     internet unsubscribe any resident from flood warnings by guessing or
     enumerating phone numbers — unacceptable for a life-safety system.
 
-    Residents self-unsubscribe by replying STOP to any alert SMS (inbound
-    webhook pending — IMPROVEMENTS.md item 10).
+    Residents stop their own alerts by replying STOP (api/routers/incoming.py).
 
     Response::
 

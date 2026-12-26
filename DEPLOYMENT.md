@@ -24,7 +24,8 @@ server-side flag and dispatch credential. A paused green run is not proof of
 delivery or production readiness.
 
 Morning briefings require active records with consent, a working briefing ledger
-and the release-7 `claim_alert` RPC. They no longer fall back to `AT_RECIPIENTS`.
+and the release-7 `claim_alert` RPC. They go only to active subscribers whose numbers are
+in `AT_RECIPIENTS` (the team); residents who signed up for flood alerts do not get them.
 Per-subscriber `Briefing` claims are reserved before provider contact. Retain claims
 after timeouts, partial claim failures or ledger-write errors; operators must inspect
 them before any retry. Claims are not handset-delivery evidence. Dry runs do not
@@ -40,7 +41,7 @@ Authenticated `POST /alerts/dispatch?dry_run=true` reviews alerts without messag
 
 The repository dispatch workflow runs every three hours. GitHub schedules may be delayed; this is not a promised lead time. Operational warnings need a monitored scheduler at the agreed cadence, verified actual runs, and protected credentials. Morning briefing and health workflows have separate settings and audiences.
 
-OTP confirmation and subscriber creation are one database transaction. Shared cost limits allow eight combined requests per phone per ten minutes and fifteen per IP per minute. The bounded API traffic limiter is process-local; also configure ingress traffic/connection limits. Trust forwarded client IP headers only from the intended proxy.
+OTP confirmation and subscriber creation are one database transaction. Shared cost limits allow eight combined requests per phone per ten minutes and fifteen per IP per minute. The bounded API traffic limiter is process-local; also configure ingress traffic/connection limits. On Render, limits use the visitor address from Cloudflare (`CF-Connecting-IP`); elsewhere that header is ignored. `SIGNUPS_PER_HOUR` (default 300) caps the SMS cost. Launch steps: `SMS_LAUNCH.md`.
 
 ## Incidents
 

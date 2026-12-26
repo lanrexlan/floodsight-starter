@@ -2,7 +2,11 @@
 FloodSight morning briefing SMS sender — Phase 8.
 
 Fetches today's forecast summary from the live API, formats a brief SMS,
-and sends it to all registered recipients via Africa's Talking.
+and sends it to the FloodSight team via Africa's Talking.
+
+Residents do not get it. They signed up for flood alerts, not a daily message. A
+briefing goes only to numbers that are in AT_RECIPIENTS and are also active
+subscribers with recorded consent.
 
 Usage (from project root, with floodsight conda env active):
     # Dry run — prints the message, sends nothing
@@ -18,6 +22,7 @@ Environment variables (set in your shell, .env file, or GitHub Secrets):
     AT_USERNAME      Africa's Talking username (use 'sandbox' for testing)
     AT_API_KEY       Africa's Talking API key
     AT_SENDER_ID     Registered short-code / sender name (optional)
+    AT_RECIPIENTS    Team numbers, separated by commas (required for live sends)
     SUPABASE_URL     Supabase project URL (required for live subscriber sends)
     SUPABASE_KEY     Supabase service-role key
     FLOODSIGHT_API   Base URL of the deployed API
@@ -198,6 +203,12 @@ def main() -> None:
             log.error("Could not check briefing ledger; refusing possible duplicate send.")
             sys.exit(1)
 
+    team = team_phones()
+    if not args.dry_run and not team:
+        log.error("AT_RECIPIENTS is empty. Add the team's numbers to the GitHub secret; "
+                  "residents who signed up for flood alerts do not get the briefing.")
+        sys.exit(1)
+
     # Live recipient discovery must use active subscribers with recorded consent.
     # Dry runs deliberately do not read private recipients.
     recipients: list[str] = []
@@ -207,11 +218,11 @@ def main() -> None:
         try:
             from floodsight.db.supabase_client import get_active_subscribers
 
-            subscribers = get_active_subscribers()
+            subscribers = [s for s in get_active_subscribers() if s.get("phone") in team]
             if any(not s.get('id') or not s.get('phone') or not s.get('consent_at') for s in subscribers):
                 raise RuntimeError('Subscriber identity or consent missing')
             recipients = [s["phone"] for s in subscribers]
-            recipients_source = f"supabase ({len(recipients)} active subscribers)"
+            recipients_source = f"supabase ({len(recipients)} team members)"
         except Exception as exc:
             log.error("Subscriber lookup failed; refusing fallback recipients.")
             sys.exit(1)
@@ -283,6 +294,17 @@ def main() -> None:
         except Exception as exc:
             log.error("Provider request completed but briefing ledger write failed. Operator review required before any retry.")
             sys.exit(1)
+
+
+def team_phones() -> set[str]:
+    from floodsight.db.supabase_client import normalize_phone
+    phones = set()
+    for number in os.getenv("AT_RECIPIENTS", "").split(","):
+        try:
+            phones.add(normalize_phone(number))
+        except ValueError:
+            continue
+    return phones
 
 
 def reserve_briefing_recipients(subscribers: list[dict]) -> list[str]:

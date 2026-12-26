@@ -1,4 +1,6 @@
 """Bound public request sizes and per-process traffic; database limits guard SMS."""
+import ipaddress
+import os
 from collections import OrderedDict, deque
 from threading import Lock
 from time import monotonic
@@ -17,6 +19,25 @@ def frame_ancestors(path: str) -> str:
     return " ".join(("'self'", *SITE_ORIGINS)) if is_public_map else "'self'"
 
 
+def client_address(request) -> str:
+    """The visitor's address, so that limits count people and not the host's proxy.
+
+    On Render every visitor arrives through Cloudflare, which writes the real address
+    in CF-Connecting-IP and replaces anything the visitor put there. Render sets
+    RENDER itself; anywhere else the header could be forged, so it is ignored.
+    X-Forwarded-For is not used: a visitor can add to it.
+    """
+    address = request.client.host if request.client else "unknown"
+    if os.getenv("RENDER"):
+        address = request.headers.get("cf-connecting-ip", "").strip() or address
+    try:
+        parsed = ipaddress.ip_address(address)
+    except ValueError:
+        return address
+    # One home or phone gets a whole IPv6 /64, so count that as one visitor.
+    return str(ipaddress.ip_network(f"{parsed}/64", strict=False)) if parsed.version == 6 else address
+
+
 class RequestProtection(BaseHTTPMiddleware):
     def __init__(self, app):
         super().__init__(app)
@@ -24,7 +45,7 @@ class RequestProtection(BaseHTTPMiddleware):
         self.lock = Lock()
 
     async def dispatch(self, request, call_next):
-        ip = request.client.host if request.client else "unknown"
+        ip = client_address(request)
         now = monotonic()
         with self.lock:
             bucket = self.windows.setdefault(ip, deque())

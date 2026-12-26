@@ -23,6 +23,27 @@ import os
 log = logging.getLogger(__name__)
 
 
+class SmsRefused(RuntimeError):
+    """The provider answered but will not deliver, so trying again later is safe."""
+
+
+def refusals(response: dict | None) -> list[str]:
+    """Reasons the provider gave for each number it will not deliver to.
+
+    Africa's Talking answers normally even when it refuses a number, for example
+    "InsufficientBalance" or "DoNotDisturbRejection". Refusals have status codes
+    from 400 up. If it refuses the whole request there are no recipients, only a
+    message such as "InvalidSenderId".
+    """
+    data = (response or {}).get("SMSMessageData")
+    if data is None:
+        return []
+    people = data.get("Recipients") or []
+    if not people:
+        return [str(data.get("Message") or "NoRecipientAccepted")]
+    return [str(p.get("status") or p["statusCode"]) for p in people if int(p.get("statusCode") or 0) >= 400]
+
+
 def send_sms(
     message: str,
     recipients: list[str],
@@ -39,7 +60,8 @@ def send_sms(
 
     Returns the AT SDK response dict on success.
     Raises ValueError if env vars are missing.
-    Raises RuntimeError if the AT API call fails.
+    Raises RuntimeError if the AT API call fails, or SmsRefused if every number
+    was refused.
     """
     username  = os.environ.get("AT_USERNAME", "").strip()
     api_key   = os.environ.get("AT_API_KEY",  "").strip()
@@ -70,7 +92,14 @@ def send_sms(
 
     try:
         response = sms.send(message, recipients, sender_id=sender_id)
-        log.info("AT SMS gateway accepted a batch for %d recipients", len(recipients))
-        return response
     except Exception as exc:
         raise RuntimeError(f"Africa's Talking API error: {exc}") from exc
+
+    refused = refusals(response)
+    if refused and (len(refused) >= len(recipients) or not response["SMSMessageData"].get("Recipients")):
+        raise SmsRefused(", ".join(sorted(set(refused))))
+    if refused:
+        log.error("Africa's Talking refused %d of %d recipients: %s",
+                  len(refused), len(recipients), ", ".join(sorted(set(refused))))
+    log.info("AT SMS gateway accepted a batch for %d recipients", len(recipients) - len(refused))
+    return response

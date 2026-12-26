@@ -87,7 +87,7 @@ CONFIG_ITEMS: tuple[ConfigItem, ...] = (
     ),
     ConfigItem(
         "REQUIRE_OTP", False,
-        "OTP confirmation on /subscribe stays disabled (default).",
+        "Anyone can sign up any phone number, because no code is sent to confirm it.",
     ),
 )
 

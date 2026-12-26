@@ -1031,7 +1031,8 @@ footer {
           <input id="sub-code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" aria-describedby="sub-status" />
           <button id="sub-confirm" type="button" onclick="subConfirmCode()">Confirm phone number</button>
           <button id="sub-cancel" type="button" onclick="subCancelConfirmation()">Cancel confirmation</button>
-          <p class="sub-note">Not active until confirmed. To request a new code, cancel and subscribe again; rate limits apply.</p>
+          <p class="sub-note">Not active until confirmed. To request a new code, cancel and subscribe again; rate limits apply.
+            No code? Do Not Disturb may be blocking it. Text ALLOW to 2442 to turn it off, then try again.</p>
         </div>
         <div class="sub-status" id="sub-status" role="status" aria-live="polite"></div>
         <p class="sub-note">
