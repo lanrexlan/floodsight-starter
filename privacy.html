@@ -155,7 +155,7 @@
   <h1>Privacy Policy</h1>
   <p class="meta">
     Effective date: 1 July 2026 &nbsp;·&nbsp;
-    Last updated: 25 December 2026 &nbsp;·&nbsp;
+    Last updated: 26 December 2026 &nbsp;·&nbsp;
     Applies to: FloodSight Lagos Flood Early Warning System
   </p>
 
@@ -163,7 +163,7 @@
     This policy explains how FloodSight collects, uses, and protects personal data in
     accordance with the <strong>Nigeria Data Protection Regulation 2019 (NDPR)</strong>
     and the Nigeria Data Protection Act 2023 (NDPA). We collect only what is necessary
-    to deliver flood alert SMS messages and delete it after 12 months of inactivity.
+    to deliver flood alert SMS messages, and we delete it 30 days after you unsubscribe.
   </div>
 
   <h2>1. Who We Are</h2>
@@ -232,14 +232,15 @@
       <tr>
         <td>Subscription date</td>
         <td>Recorded automatically</td>
-        <td>Enforce 12-month retention policy</td>
+        <td>Show how long you have been subscribed</td>
       </tr>
     </tbody>
   </table>
 
   <p>
     We do <strong>not</strong> collect: identity documents, financial information,
-    device identifiers, IP addresses, or any special category data under the NDPR.
+    device identifiers, or any special category data under the NDPR. To limit repeated sign-ups, we keep a one-way
+    code made from your phone number and internet (IP) address for about a day. We do not store the address itself.
   </p>
 
   <h2>3. Legal Basis for Processing</h2>
@@ -290,7 +291,7 @@
         <td><a href="https://supabase.com" target="_blank" rel="noopener">Supabase</a></td>
         <td>Database hosting</td>
         <td>All subscriber fields listed in Section 2</td>
-        <td>Deployment region selected by the operator; confirm the region and transfer arrangements before the public pilot</td>
+        <td>EU West (Ireland), encrypted at rest and in transit</td>
       </tr>
     </tbody>
   </table>
@@ -302,7 +303,7 @@
   <ul>
     <li>
       <strong>Right to unsubscribe / withdraw consent</strong> — Reply <strong>STOP</strong>
-      to any alert SMS at any time. When the configured inbound SMS service receives your reply, it deactivates your subscription. Messages already handed to the network may still arrive. If STOP does not work, contact the address below.
+      to any alert SMS at any time. Your alerts stop when we receive your reply, and we send one message to confirm. A message already on its way may still arrive. If you get no confirmation, email the address below and we will stop your alerts.
     </li>
     <li>
       <strong>Right of access</strong> — Request a copy of the data we hold about you
@@ -326,8 +327,8 @@
   <h2>7. Data Retention</h2>
   <p>
     We retain your subscriber record for as long as your subscription is active.
-    After you unsubscribe, your record is scheduled for deletion after <strong>30 days</strong>.
-    Operators run the documented daily cleanup task. A quiet weather period alone does not deactivate your subscription.
+    After you unsubscribe, a daily cleanup deletes your record once <strong>30 days</strong> have passed.
+    A quiet weather period alone does not end your subscription.
   </p>
   <p>
     Message logs linked to your subscriber record are retained for up to 24 months and deleted with that record. Prediction logs are retained for 90 days; verification and flood reports for up to 24 months. These records may contain location or reporter details and are restricted to authorized operators.
@@ -336,7 +337,7 @@
   <h2>8. Security</h2>
   <p>
     All subscriber data is stored in an encrypted PostgreSQL database (Supabase,
-    hosted in the configured deployment region). Access is restricted to the FloodSight API using
+    hosted in EU West / Ireland). Access is restricted to the FloodSight API using
     a service-role key with row-level security enabled. Your phone number and
     location are never exposed via any public API endpoint.
   </p>

@@ -45,7 +45,7 @@ def send_otp(to_number: str, code: str) -> None:
         "Not you? Ignore this message."
     )
     _at_send(message=body, recipients=[to_number])
-    log.info("OTP sent to %s", to_number)
+    log.info("OTP sent")
 
 
 def send_sms(
@@ -58,7 +58,7 @@ def send_sms(
     Parameters
     ----------
     to_number   : E.164 recipient number, e.g. +2348012345678
-    alert_level : "Watch", "Warning", or "All Clear"
+    alert_level : a level from messages.compose, e.g. "Watch"
     area_name   : human-readable location name (optional but recommended)
     language, when, cause : see messages.compose
 
@@ -96,8 +96,8 @@ def send_sms(
     )[0]
 
     log.info(
-        "SMS sent via AT to=%s level=%s area=%s status=%s id=%s",
-        to_number, alert_level, area_name,
+        "SMS sent via AT level=%s area=%s status=%s id=%s",
+        alert_level, area_name,
         recipient.get("status"), recipient.get("messageId"),
     )
     return recipient

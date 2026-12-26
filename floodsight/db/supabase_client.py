@@ -58,12 +58,14 @@ def _get_client():
 # ---------------------------------------------------------------------------
 
 def consume_subscription_attempt(phone: str, ip: str) -> bool:
-    """Atomic shared SMS cost limit; keys are hashed, never raw phone/IP."""
+    """Atomic shared SMS cost limit. The database gets keyed one-way codes, so a
+    phone number or address cannot be recovered from it by trying them all."""
     import hashlib
-    return bool(_get_client().rpc("consume_subscription_attempt", {
-        "phone_key": hashlib.sha256(phone.encode()).hexdigest(),
-        "ip_key": hashlib.sha256(ip.encode()).hexdigest(),
-    }).execute().data)
+    import hmac
+
+    client = _get_client()
+    code = lambda value: hmac.new(os.environ["SUPABASE_KEY"].encode(), value.encode(), hashlib.sha256).hexdigest()
+    return bool(client.rpc("consume_subscription_attempt", {"phone_key": code(phone), "ip_key": code(ip)}).execute().data)
 
 
 def consume_pending_subscription(phone: str, code_hash: str) -> dict:
@@ -76,6 +78,12 @@ def claim_alert(subscriber_id: str, event_date: str, level: str) -> bool:
     return bool(_get_client().rpc("claim_alert", {
         "p_subscriber": subscriber_id, "p_date": event_date, "p_level": level,
     }).execute().data)
+
+
+def release_claim(subscriber_id: str, event_date: str, level: str) -> None:
+    """Undo claim_alert after a definite refusal, so the next run tries again."""
+    (_get_client().table("alert_claims").delete().eq("subscriber_id", subscriber_id)
+     .eq("event_date", event_date).eq("alert_level", level).execute())
 
 
 def erase_subscriber(phone: str) -> None:
@@ -165,7 +173,7 @@ def add_subscriber(
     rows = result.data
     if not rows:
         raise RuntimeError("Supabase upsert returned no data")
-    log.info("Subscriber upserted: %s (area=%s risk=%s)", phone, area_name, risk_class)
+    log.info("Subscriber saved (risk=%s)", risk_class)
     return rows[0]
 
 
@@ -177,13 +185,10 @@ def get_active_subscribers() -> list[dict[str, Any]]:
     # The column exists once 09_subscriber_language.sql has run, which must come
     # before any second language is switched on.
     language = ", language" if len(approved_languages()) > 1 else ""
-    result = (
-        client.table("subscribers")
-        .select("id, name, phone, lat, lon, area_name, risk_class, consent_at" + language)
-        .eq("active", True)
-        .execute()
-    )
-    return [row for row in (result.data or []) if row.get("consent_at")]
+    rows = _all_rows(lambda: client.table("subscribers")
+                     .select("id, name, phone, lat, lon, area_name, risk_class, consent_at" + language)
+                     .eq("active", True).order("id"))
+    return [row for row in rows if row.get("consent_at")]
 
 
 def get_subscriber_count() -> int:
@@ -201,11 +206,14 @@ def get_subscriber_count() -> int:
 
 def get_subscriber_by_phone(phone: str) -> dict[str, Any] | None:
     """Return the subscriber row for a phone number (active or not)."""
+    from floodsight.notifications.messages import approved_languages
+
     client = _get_client()
     phone  = normalize_phone(phone)
+    language = ", language" if len(approved_languages()) > 1 else ""
     result = (
         client.table("subscribers")
-        .select("id, name, phone, lat, lon, area_name, risk_class, active")
+        .select("id, name, phone, lat, lon, area_name, risk_class, active" + language)
         .eq("phone", phone)
         .limit(1)
         .execute()
@@ -236,7 +244,7 @@ def reactivate_subscriber(phone: str) -> bool:
         .execute()
     )
     updated = result.data or []
-    log.info("Reactivated %d subscriber(s) for %s", len(updated), phone)
+    log.info("Reactivated %d subscriber(s)", len(updated))
     return len(updated) > 0
 
 
@@ -251,7 +259,7 @@ def deactivate_subscriber(phone: str) -> bool:
         .execute()
     )
     updated = result.data or []
-    log.info("Deactivated %d subscriber(s) for %s", len(updated), phone)
+    log.info("Deactivated %d subscriber(s)", len(updated))
     return len(updated) > 0
 
 
@@ -394,13 +402,8 @@ def get_recent_alert_levels(event_dates: list[str]) -> list[dict[str, Any]]:
     recently and whose cell is now quiet gets one stand-down SMS.
     """
     client = _get_client()
-    result = (
-        client.table("alert_log")
-        .select("subscriber_id, alert_level, event_date")
-        .in_("event_date", event_dates)
-        .execute()
-    )
-    return result.data or []
+    return _all_rows(lambda: client.table("alert_log").select("subscriber_id, alert_level, event_date")
+                     .in_("event_date", event_dates).order("id"))
 
 
 # ---------------------------------------------------------------------------
@@ -630,12 +633,7 @@ def get_subscriber_stats() -> dict[str, Any]:
     client = _get_client()
 
     # Fetch all active subscribers (area_name + consent_at columns only)
-    result = (
-        client.table("subscribers")
-        .select("area_name, consent_at, active")
-        .execute()
-    )
-    rows = result.data or []
+    rows = _all_rows(lambda: client.table("subscribers").select("area_name, consent_at, active").order("id"))
 
     total  = len(rows)
     active = sum(1 for r in rows if r.get("active"))
@@ -667,7 +665,7 @@ def get_subscriber_stats() -> dict[str, Any]:
 
 def get_alert_history(limit: int = 20) -> dict[str, Any]:
     """
-    Return recent alert dispatch history for the operator dashboard.
+    Return the last 90 days of alerts for the operator dashboard.
 
     Groups alert_log rows by (event_date, alert_level) and counts recipients.
     Returns a dict with keys:
@@ -675,20 +673,18 @@ def get_alert_history(limit: int = 20) -> dict[str, Any]:
     """
     client = _get_client()
 
-    result = (
-        client.table("alert_log")
-        .select("event_date, alert_level, subscriber_id")
-        .order("event_date", desc=True)
-        .limit(5000)   # fetch recent rows; group in Python
-        .execute()
-    )
-    rows = result.data or []
+    since = (datetime.now(LAGOS_TZ) - timedelta(days=90)).strftime("%Y-%m-%d")
+    rows = _all_rows(lambda: client.table("alert_log").select("event_date, alert_level, at_status, delivered_at")
+                     .gte("event_date", since).order("id"))
 
-    # Group by (event_date, alert_level)
-    groups: dict[tuple[str, str], int] = {}
+    # (event_date, alert_level) -> [sent, reached the phone, networks that reported back]
+    groups: dict[tuple[str, str], list[int]] = {}
     for r in rows:
-        key = (r.get("event_date", ""), r.get("alert_level", ""))
-        groups[key] = groups.get(key, 0) + 1
+        count = groups.setdefault((r.get("event_date", ""), r.get("alert_level", "")), [0, 0, 0])
+        delivered = bool(r.get("delivered_at"))
+        count[0] += 1
+        count[1] += delivered
+        count[2] += delivered or r.get("at_status") in ("Failed", "Rejected")
 
     # Sort newest-first, apply limit
     dispatches = sorted(
@@ -696,12 +692,13 @@ def get_alert_history(limit: int = 20) -> dict[str, Any]:
             {
                 "event_date":    ed,
                 "alert_level":   al,
-                "recipients":    cnt,
-                # AT Nigeria delivery ≈ 91%; no per-row delivery tracking yet
-                "delivered":     round(cnt * 0.91),
-                "delivery_rate": 0.91,
+                "recipients":    sent,
+                "delivered":     delivered,
+                # Share of messages the network confirmed on the phone. None until
+                # delivery reports arrive (callback /at/delivery), never a guess.
+                "delivery_rate": round(delivered / sent, 4) if reported else None,
             }
-            for (ed, al), cnt in groups.items()
+            for (ed, al), (sent, delivered, reported) in groups.items()
         ],
         key=lambda x: x["event_date"],
         reverse=True,

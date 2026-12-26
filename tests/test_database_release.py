@@ -179,3 +179,18 @@ def test_chosen_language_survives_confirmation_and_resubscribing(database):
         assert confirm(conn) == "yo"
         with pytest.raises(database.errors.CheckViolation):
             confirm(conn, language="fr")
+
+
+def test_launch_page_columns_exist_and_a_refused_alert_can_be_retried(database):
+    """api/launch.py reads these columns; dispatch.py removes a claim after a refusal."""
+    with database.connect(DATABASE_URL) as conn:
+        person = conn.execute("INSERT INTO subscribers(phone,lat,lon) VALUES ('+2340000000077',6.52,3.37) RETURNING id").fetchone()[0]
+        conn.execute("SET ROLE service_role")
+        for table, column in (("subscribers", "language"), ("alert_log", "delivered_at"),
+                              ("alert_claims", "event_date"), ("flood_reports", "id")):
+            conn.execute(f"SELECT {column} FROM {table} LIMIT 1")
+        claim = lambda: conn.execute("SELECT claim_alert(%s,'2000-01-02','Watch')", (person,)).fetchone()[0]
+        assert claim() is True and claim() is False
+        conn.execute("DELETE FROM alert_claims WHERE subscriber_id=%s AND event_date='2000-01-02' AND alert_level='Watch'", (person,))
+        assert claim() is True
+        conn.rollback()

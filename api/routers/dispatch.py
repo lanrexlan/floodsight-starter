@@ -30,15 +30,18 @@ Environment variables
     SUPABASE_KEY      — set in Render
     AT_USERNAME, AT_API_KEY, AT_SENDER_ID — Africa's Talking credentials
                         (set in Render; use username='sandbox' for testing)
+    ALERT_AUDIENCE    — "everyone" (default) or "pilot". With "pilot", only the
+                        numbers in APPROVED_TEST_PHONES get alerts.
 """
 
 from __future__ import annotations
 
 import logging
 import os
+from typing import Literal
 
 import numpy as np
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 
 log = logging.getLogger(__name__)
 
@@ -51,6 +54,48 @@ router = APIRouter(tags=["dispatch"])
 
 # Shared, constant-time implementation — see api/auth.py
 from api.auth import require_dispatch_secret as _check_auth
+
+
+def pilot_phones() -> set[str]:
+    """APPROVED_TEST_PHONES, in the same form as subscriber records."""
+    from floodsight.db.supabase_client import normalize_phone
+
+    phones = set()
+    for number in os.getenv("APPROVED_TEST_PHONES", "").split(","):
+        try:
+            phones.add(normalize_phone(number))
+        except ValueError:
+            if number.strip():
+                log.error("An entry in APPROVED_TEST_PHONES is not a phone number.")
+    return phones
+
+
+def pilot_only() -> bool:
+    """Any setting other than "everyone" keeps alerts to the pilot phones, so a
+    spelling mistake cannot message the public."""
+    return os.getenv("ALERT_AUDIENCE", "").strip().lower() not in ("", "everyone")
+
+
+def failure_reason(exc: Exception) -> str:
+    """Safe to show in a public log: the provider's word for it, or the error type."""
+    from floodsight.notifications.africastalking import SmsRefused
+
+    return str(exc) if isinstance(exc, SmsRefused) else type(exc).__name__
+
+
+def _allow_retry(exc: Exception, sub_id: str, event_date: str, level: str) -> None:
+    """A definite refusal is safe to try again. After a timeout the message may have
+    gone out, so that reservation stays."""
+    from api.runtime import production
+    from floodsight.notifications.africastalking import SmsRefused
+
+    if not production() or not isinstance(exc, SmsRefused):
+        return
+    try:
+        from floodsight.db.supabase_client import release_claim
+        release_claim(sub_id, event_date, level)
+    except Exception as error:
+        log.error("Could not release a refused message for retry (%s)", type(error).__name__)
 
 
 # ---------------------------------------------------------------------------
@@ -109,6 +154,9 @@ def dispatch_alerts(request: Request, dry_run: bool = False):
           "skipped_no_alert": 2,
           "skipped_dedup":    83,
           "errors":           0,
+          "failures":         {},          # reason -> count, e.g. {"DoNotDisturbRejection": 2}
+          "audience":         "everyone",  # or "pilot"
+          "skipped_not_in_pilot": 0,
           "subscribers":      97,
           "event_date":       "2026-07-04",
           "subscriber_detail": [
@@ -193,8 +241,17 @@ def dispatch_alerts(request: Request, dry_run: bool = False):
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
+    outside_pilot = 0
+    if pilot_only():
+        allowed = pilot_phones()
+        everyone, subscribers = subscribers, [s for s in subscribers if s["phone"] in allowed]
+        outside_pilot = len(everyone) - len(subscribers)
+    audience = {"audience": "pilot" if pilot_only() else "everyone", "skipped_not_in_pilot": outside_pilot}
+
     if not subscribers:
         return {
+            **audience,
+            "failures":         {},
             "highest_alert":    _highest(cell_alerts),
             "dispatched":       0,
             "skipped_no_alert": 0,
@@ -214,6 +271,7 @@ def dispatch_alerts(request: Request, dry_run: bool = False):
     skipped_dedup     = 0   # already sent this alert level to them today
     all_clear_sent    = 0   # stand-down messages after a recent alert
     errors            = 0
+    failures: dict[str, int] = {}  # why messages failed, with no personal details
     subscriber_detail = []  # per-subscriber outcome for diagnostics
     no_alert_subs     = []  # (sub, sub_id, area) — evaluated for all-clear below
 
@@ -226,6 +284,7 @@ def dispatch_alerts(request: Request, dry_run: bool = False):
             cell = nearest_cell(sub["lat"], sub["lon"])
         except HTTPException:
             errors += 1
+            failures["OutsideTheMap"] = failures.get("OutsideTheMap", 0) + 1
             subscriber_detail.append({"area": sub.get("area_name"), "outcome": "outside_coverage"})
             continue
         level  = cell_alerts[cell_positions[str(cell['cell_id'])]]
@@ -284,12 +343,15 @@ def dispatch_alerts(request: Request, dry_run: bool = False):
             log.info("Dispatched %s alert to subscriber %s", level, sub_id)
         except Exception as exc:
             errors += 1
+            reason = failure_reason(exc)
+            failures[reason] = failures.get(reason, 0) + 1
+            _allow_retry(exc, sub_id, event_date, level)
             subscriber_detail.append({
                 "area":    area,
                 "level":   level,
-                "outcome": f"error: {exc}",
+                "outcome": f"error: {reason}",
             })
-            log.error("SMS failed for subscriber %s (%s)", sub_id, type(exc).__name__)
+            log.error("SMS failed for subscriber %s (%s)", sub_id, reason)
 
     # 5. All-clear pass: subscribers whose cell is quiet NOW but who
     # received a Watch/Warning today or yesterday get ONE stand-down SMS
@@ -342,12 +404,15 @@ def dispatch_alerts(request: Request, dry_run: bool = False):
                     log.info("Threshold stand-down sent to subscriber %s", sub_id)
                 except Exception as exc:
                     errors += 1
+                    reason = failure_reason(exc)
+                    failures[reason] = failures.get(reason, 0) + 1
+                    _allow_retry(exc, sub_id, event_date, "All Clear")
                     subscriber_detail.append({
                         "area":    area,
                         "level":   "All Clear",
-                        "outcome": f"error: {exc}",
+                        "outcome": f"error: {reason}",
                     })
-                    log.error("Threshold stand-down failed for subscriber %s (%s)", sub_id, type(exc).__name__)
+                    log.error("Threshold stand-down failed for subscriber %s (%s)", sub_id, reason)
             else:
                 skipped_no_alert += 1
                 subscriber_detail.append({
@@ -357,6 +422,8 @@ def dispatch_alerts(request: Request, dry_run: bool = False):
                 })
 
     return {
+        **audience,
+        "failures":         failures,
         "highest_alert":    _highest(cell_alerts),
         "dispatched":       dispatched,
         "skipped_no_alert": skipped_no_alert,
@@ -382,10 +449,15 @@ def _highest(levels: list[str]) -> str:
 # ---------------------------------------------------------------------------
 
 @router.post("/alerts/test-sms")
-def test_sms(phone: str, request: Request):
+def test_sms(
+    phone: str, request: Request,
+    level: Literal["Watch", "Warning", "All Clear", "Welcome", "Stopped"] = "Watch",
+    language: Literal["en", "pcm", "yo"] = "en",
+    area: str = Query("Kosofe", max_length=60),
+):
     """
-    Send a single test SMS to verify Africa's Talking credentials and delivery.
-    Bypasses all weather/alert logic — always sends a 'Watch'-level message.
+    Send one real message to one phone, whatever the weather, to check delivery
+    and wording. It does not change any subscription.
 
     Protected by the same DISPATCH_SECRET as /alerts/dispatch.
 
@@ -396,16 +468,24 @@ def test_sms(phone: str, request: Request):
 
     Response::
 
-        {"status": "sent", "phone": "+2348012345678", "mode": "live"}
+        {"status": "sent", "phone": "+2348012345678", "mode": "live", "message": "..."}
     """
     _check_auth(request)
 
+    from floodsight.db.supabase_client import normalize_phone
+    from floodsight.notifications.messages import approved_languages, compose
     from floodsight.notifications.sms import send_sms
-    import os
+
+    try:
+        phone = normalize_phone(phone)
+    except ValueError as exc:
+        raise HTTPException(422, "Invalid phone number.") from exc
 
     from api.runtime import production
-    if production() and phone not in {p.strip() for p in os.getenv("APPROVED_TEST_PHONES", "").split(",") if p.strip()}:
+    if production() and phone not in pilot_phones():
         raise HTTPException(403, "Test messages are restricted to approved pilot numbers.")
+    if language not in approved_languages():
+        raise HTTPException(422, "That language is not switched on. Add it to SMS_LANGUAGES first.")
 
     username = os.getenv("AT_USERNAME", "").strip()
     if not username:
@@ -416,13 +496,16 @@ def test_sms(phone: str, request: Request):
     try:
         send_sms(
             to_number   = phone,
-            alert_level = "Watch",
-            area_name   = "Test Area",
+            alert_level = level,
+            area_name   = area,
+            language    = language,
+            when        = "night",
         )
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"SMS failed: {exc}") from exc
 
-    return {"status": "sent", "phone": phone, "mode": mode}
+    return {"status": "sent", "phone": phone, "mode": mode,
+            "message": compose(level, area, language, "night")}
 
 
 # ---------------------------------------------------------------------------

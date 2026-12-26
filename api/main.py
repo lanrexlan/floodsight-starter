@@ -25,11 +25,12 @@ import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.middleware.gzip import GZipMiddleware
+from api import launch
 from api.security import RequestProtection, SITE_ORIGINS
 from floodsight import reports as flood_reports
 
@@ -171,6 +172,12 @@ def diagnostics():
     return config_report()
 
 
+@app.get("/launch-check", response_class=PlainTextResponse)
+def launch_check(request: Request):
+    """What is ready for SMS launch and what is not, in plain words. No secrets."""
+    return launch.report(request)
+
+
 @app.get("/")
 def root():
     return {
@@ -188,7 +195,7 @@ def root():
             "/verify", "/verify/summary",
             "/health/risk", "/health/chew-response", "/health/mel/summary", "/health/mel/operational",
             "/at/incoming", "/at/delivery", "/subscribe/confirm",
-            "/diagnostics",
+            "/diagnostics", "/launch-check",
             "/forecast/rainfall", "/forecast/alerts", "/forecast/summary",
             "/validate/events",
             "/health/risk", "/health/risk/{lga_name}",

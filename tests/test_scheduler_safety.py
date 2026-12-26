@@ -98,6 +98,7 @@ def test_active_recipient_query_excludes_legacy_missing_consent(monkeypatch):
             assert 'consent_at' in fields
             return self
         def eq(self, *args): return self
+        order = range = eq
         def execute(self):
             return SimpleNamespace(data=[{'id':'valid','consent_at':'2026-10-05'}, {'id':'legacy','consent_at':None}])
     monkeypatch.setattr(db, '_get_client', Query)

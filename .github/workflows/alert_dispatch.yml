@@ -86,7 +86,7 @@ jobs:
           fi
 
           echo "Calling POST $BASE/alerts/dispatch ..."
-          HTTP=$(curl -sS --max-time 240 \
+          HTTP=$(curl -sS --max-time 780 \
                       -X POST "$BASE/alerts/dispatch" \
                       -H "Authorization: Bearer ${DISPATCH_SECRET}" \
                       -H "Content-Type: application/json" \
@@ -104,31 +104,6 @@ jobs:
             exit 1
           fi
 
-      - name: Summarise result
+      - name: Check that messages went out
         if: success() && steps.gate.outputs.mode == 'approved_live'
-        run: |
-          python3 - <<'PY'
-          import json, os
-          try:
-              with open("/tmp/dispatch.json") as fh:
-                  d = json.load(fh)
-          except Exception as exc:
-              print(f"Could not parse dispatch response: {exc}")
-              raise SystemExit(0)
-
-          sent    = d.get("dispatched", 0)
-          highest = d.get("highest_alert", "unknown")
-          total   = d.get("subscribers", 0)
-
-          print(f"highest_alert = {highest}")
-          print(f"subscribers   = {total}")
-          print(f"sms_sent      = {sent}")
-
-          summary = os.environ.get("GITHUB_STEP_SUMMARY")
-          if summary:
-              with open(summary, "a") as fh:
-                  fh.write(f"### FloodSight dispatch\n\n")
-                  fh.write(f"- Highest alert: **{highest}**\n")
-                  fh.write(f"- Subscribers: {total}\n")
-                  fh.write(f"- SMS sent: **{sent}**\n")
-          PY
+        run: python3 scripts/dispatch_result.py /tmp/dispatch.json
